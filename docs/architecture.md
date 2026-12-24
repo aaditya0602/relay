@@ -119,7 +119,7 @@ run time. Every result carries the revision that produced it.
 stack as an optional profile. Ports are bound to localhost.
 
 **Kubernetes** manifests are in `deployments/kubernetes`: a base and two overlays that scale the workers
-between one and four replicas.
+between two and four replicas.
 
 | Overlay | Signal | Notes |
 |---|---|---|

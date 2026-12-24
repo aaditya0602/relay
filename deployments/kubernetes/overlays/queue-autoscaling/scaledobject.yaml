@@ -4,7 +4,7 @@ metadata:
   name: worker
 spec:
   scaleTargetRef: { name: worker }
-  minReplicaCount: 1
+  minReplicaCount: 2
   maxReplicaCount: 4
   advanced:
     horizontalPodAutoscalerConfig:
@@ -23,10 +23,11 @@ spec:
         serverAddress: http://prometheus.relay.svc:9090
         query: sum(relay_queue_depth) or vector(0)
         threshold: "64"
-    # Latency signal: scale when interactive items wait longer than 100 ms.
+    # Latency signal: scale when interactive items wait longer than 500 ms. A single batch can take
+    # that long on a CPU, so a lower threshold reacts to normal operation.
     - type: prometheus
       metricType: Value
       metadata:
         serverAddress: http://prometheus.relay.svc:9090
         query: max(relay_oldest_wait_seconds{class="interactive"}) or vector(0)
-        threshold: "0.1"
+        threshold: "0.5"

@@ -3,7 +3,7 @@
     python benchmarks/autoscaling.py queue-autoscaling --worker-rate 20
 
 Expects the overlay to be deployed (make kind-up SCALING=queue-autoscaling). --worker-rate is what one
-worker sustains on the mixed texts, from the scaling benchmark. Takes about ten minutes. The generator
+worker sustains on the mixed texts, from the overload benchmark. Takes about ten minutes. The generator
 runs in a pod, so port-forwarding is not in the measured path.
 """
 
@@ -23,6 +23,7 @@ HERE = Path(__file__).parent
 KUBECTL = ["kubectl", "--kubeconfig", str(Path.home() / ".kube/kind-relay.config"), "--context", "kind-relay"]
 KUBECTL += ["-n", "relay"]
 SLO_MS, TIMEOUT_MS = 500, 5000
+START = 2  # minimum replica count of both overlays
 
 
 def kubectl(*args, **kwargs):
@@ -82,20 +83,21 @@ def main():
     p.add_argument("overlay", choices=["cpu-autoscaling", "queue-autoscaling"])
     p.add_argument("--worker-rate", type=float, required=True, help="requests/s one worker sustains")
     p.add_argument("--seed", type=int, default=1)
+    p.add_argument("--high", type=float, default=2.2, help="high load, in units of the worker rate")
     p.add_argument("--low-s", type=int, default=60)
     p.add_argument("--high-s", type=int, default=180)
     p.add_argument("--cooldown-s", type=int, default=330)
     args = p.parse_args()
 
     deadline = time.time() + 400
-    while replicas() != (1, 1):
+    while replicas() != (START, START):
         if time.time() > deadline:
-            raise SystemExit("the workers did not settle at one replica")
+            raise SystemExit("the workers did not settle at the minimum")
         time.sleep(5)
 
     rng = np.random.default_rng(args.seed)
     texts = workload.load()["mixed"][:600]
-    steps = [("low", 0.3, args.low_s), ("high", 2.2, args.high_s), ("cooldown", 0.3, args.cooldown_s)]
+    steps = [("low", 0.6, args.low_s), ("high", args.high, args.high_s), ("cooldown", 0.6, args.cooldown_s)]
     arrivals, marks, start = [], [], 0
     for name, load, seconds in steps:
         times = workload.poisson(rng, load * args.worker_rate, seconds)
@@ -149,12 +151,13 @@ def main():
     top = first(lambda t, _, ready: ready == peak)
     summary = {
         "peak_ready": peak,
-        "scale_up_decided_s": (up := first(lambda t, want, _: t >= step and want > 1)) and up - step,
-        "second_worker_ready_s": (two := first(lambda t, _, ready: t >= step and ready > 1)) and two - step,
+        "scale_up_decided_s": (up := first(lambda t, want, _: t >= step and want > START)) and up - step,
+        "first_new_worker_ready_s": (new := first(lambda t, _, ready: t >= step and ready > START))
+        and new - step,
         "peak_ready_s": top - step,
-        "back_to_one_s": (one := first(lambda t, _, ready: t > step + args.high_s and ready == 1))
-        and one - step - args.high_s,
-        "scaled_up_before_step": any(t < step and want > 1 for t, want, _ in scale),
+        "back_to_start_s": (back := first(lambda t, _, ready: t > step + args.high_s and ready == START))
+        and back - step - args.high_s,
+        "scaled_up_before_step": any(t < step and want > START for t, want, _ in scale),
     }
     result = {
         "overlay": args.overlay, "worker_rate": args.worker_rate, "seed": args.seed, "slo_ms": SLO_MS,
@@ -162,7 +165,7 @@ def main():
         "statuses": {str(s): sum(r[2] == s for r in rows) for s in sorted({r[2] for r in rows})},
         "replicas": scale, "buckets": buckets,
     }  # fmt: skip
-    path = HERE / "results" / f"{args.overlay}.json"
+    path = HERE / "results" / f"{args.overlay}-{args.high:g}x.json"
     path.write_text(json.dumps(result, indent=1) + "\n", encoding="utf-8")
     print(json.dumps({"summary": summary, "statuses": result["statuses"]}, indent=1))
 

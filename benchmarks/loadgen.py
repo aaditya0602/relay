@@ -17,6 +17,7 @@ import time
 
 HOST, PORT = "control-plane", 8080
 COLUMNS = ("scheduled", "sent", "finished", "status", "queue_ms", "batch_size", "input")
+MAX_IDLE_S = 60  # the server closes connections that were idle for two minutes
 CLIENT_GRACE_S = 5  # the server enforces timeout_ms; this only catches a server that never answers
 
 
@@ -28,11 +29,12 @@ class Client:
         self.idle = []
 
     async def request(self, method, path, body=b""):
-        reader, writer = (
-            self.idle.pop()
-            if self.idle
-            else await asyncio.open_connection(self.host, self.port, limit=1 << 22)
-        )
+        while self.idle and time.monotonic() - self.idle[0][2] > MAX_IDLE_S:
+            self.idle.pop(0)[1].close()
+        if self.idle:
+            reader, writer, _ = self.idle.pop()
+        else:
+            reader, writer = await asyncio.open_connection(self.host, self.port, limit=1 << 22)
         reusable = False
         try:
             writer.write(
@@ -56,7 +58,7 @@ class Client:
             return status, payload
         finally:
             if reusable:
-                self.idle.append((reader, writer))
+                self.idle.append((reader, writer, time.monotonic()))
             else:
                 writer.close()
 

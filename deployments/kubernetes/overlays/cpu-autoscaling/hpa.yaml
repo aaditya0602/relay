@@ -4,7 +4,7 @@ metadata:
   name: worker
 spec:
   scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: worker }
-  minReplicas: 1
+  minReplicas: 2
   maxReplicas: 4
   metrics:
     - type: Resource
