@@ -7,7 +7,7 @@ RUN pip install --index-url https://download.pytorch.org/whl/cpu torch==2.16.0 \
     && pip install -r requirements.txt
 # Bake the pinned models in so containers start offline.
 COPY models.py .
-RUN python models.py
+RUN python models.py && chmod -R a+rX "$HF_HOME"
 ENV HF_HUB_OFFLINE=1
 COPY worker.py runtime.py telemetry.py ./
 RUN useradd --system --uid 10001 relay
