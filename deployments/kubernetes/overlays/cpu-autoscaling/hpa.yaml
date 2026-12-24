@@ -17,5 +17,5 @@ spec:
       stabilizationWindowSeconds: 0
       policies: [{ type: Pods, value: 2, periodSeconds: 15 }]
     scaleDown:
-      stabilizationWindowSeconds: 180
-      policies: [{ type: Pods, value: 1, periodSeconds: 60 }]
+      stabilizationWindowSeconds: 120
+      policies: [{ type: Pods, value: 1, periodSeconds: 30 }]

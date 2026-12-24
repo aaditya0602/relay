@@ -6,9 +6,6 @@ spec:
   scaleTargetRef: { name: worker }
   minReplicaCount: 1
   maxReplicaCount: 4
-  pollingInterval: 5
-  # Only matters for scaling to zero; scale-down pacing is set in behavior below.
-  cooldownPeriod: 120
   advanced:
     horizontalPodAutoscalerConfig:
       behavior:
@@ -16,8 +13,8 @@ spec:
           stabilizationWindowSeconds: 0
           policies: [{ type: Pods, value: 2, periodSeconds: 15 }]
         scaleDown:
-          stabilizationWindowSeconds: 180
-          policies: [{ type: Pods, value: 1, periodSeconds: 60 }]
+          stabilizationWindowSeconds: 120
+          policies: [{ type: Pods, value: 1, periodSeconds: 30 }]
   triggers:
     # Waiting items per worker: AverageValue divides the total by the replica count.
     - type: prometheus

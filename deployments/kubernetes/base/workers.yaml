@@ -46,7 +46,7 @@ spec:
             periodSeconds: 5
             timeoutSeconds: 3
           resources:
-            requests: { cpu: 500m, memory: 768Mi }
+            requests: { cpu: "1", memory: 768Mi }
             limits: { cpu: "1", memory: 1280Mi }
           securityContext:
             allowPrivilegeEscalation: false
