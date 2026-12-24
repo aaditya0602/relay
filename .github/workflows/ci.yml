@@ -62,7 +62,7 @@ jobs:
           path: ~/.cache/huggingface
           key: hf-${{ hashFiles('worker/models.py') }}
       - run: python worker/models.py
-      - run: ruff check worker tests
+      - run: ruff check worker tests benchmarks
       - run: pytest worker tests/correctness
 
   config:

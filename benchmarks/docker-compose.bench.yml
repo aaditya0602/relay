@@ -1,0 +1,61 @@
+# An isolated stack for benchmarks/run.py, which supplies the variables. Not meant to be started by hand.
+#
+# Each worker has one vCPU to itself; everything else shares the other four. The VM does not know which
+# vCPU runs on a performance core, so this prevents workers from competing with each other and with the
+# control plane, but does not make them equal.
+name: relay-bench
+
+x-worker: &worker
+  image: ${BENCH_WORKER_IMAGE}
+  mem_limit: 1280m
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+
+x-worker-env: &worker-env
+  RELAY_URL: http://control-plane:8080
+  RELAY_WORKER_TOKEN: ${BENCH_WORKER_TOKEN}
+  RELAY_MODELS: minilm
+  RELAY_THREADS: "1"
+
+services:
+  postgres:
+    image: postgres:17.6
+    environment: { POSTGRES_USER: relay, POSTGRES_DB: relay, POSTGRES_PASSWORD: "${BENCH_PG_PASSWORD}" }
+    ports: ["127.0.0.1:${BENCH_PG_PORT}:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "relay", "-d", "relay"]
+      interval: 1s
+      retries: 60
+    cpuset: 0-3
+    mem_limit: 512m
+
+  control-plane:
+    image: ${BENCH_CONTROL_IMAGE}
+    command: ["-config", "/etc/relay/${BENCH_CONFIG}"]
+    environment:
+      RELAY_DATABASE_URL: postgres://relay:${BENCH_PG_PASSWORD}@postgres:5432/${BENCH_DATABASE}?sslmode=disable
+      RELAY_WORKER_TOKEN: ${BENCH_WORKER_TOKEN}
+      RELAY_API_KEYS: bench:${BENCH_API_KEY}
+    ports: ["127.0.0.1:${BENCH_PORT}:8080"]
+    volumes: ["./data/config:/etc/relay:ro"]
+    cpuset: 0-3
+    mem_limit: 512m
+
+  worker1: { <<: *worker, cpuset: "${BENCH_CPU1:-4}", environment: { <<: *worker-env, RELAY_RUNTIME: "${BENCH_RUNTIME1:-torch}" } }
+  worker2: { <<: *worker, cpuset: "${BENCH_CPU2:-5}", environment: { <<: *worker-env, RELAY_RUNTIME: "${BENCH_RUNTIME2:-torch}" } }
+  worker3: { <<: *worker, cpuset: "${BENCH_CPU3:-6}", environment: { <<: *worker-env, RELAY_RUNTIME: "${BENCH_RUNTIME3:-torch}" } }
+  worker4: { <<: *worker, cpuset: "${BENCH_CPU4:-7}", environment: { <<: *worker-env, RELAY_RUNTIME: "${BENCH_RUNTIME4:-torch}" } }
+
+  # Inside the network, so that latencies do not include the Docker Desktop port proxy or the coarse
+  # timers of the Windows host.
+  loadgen:
+    image: ${BENCH_WORKER_IMAGE}
+    entrypoint: ["sleep", "infinity"]
+    init: true
+    volumes: ["./loadgen.py:/bench/loadgen.py:ro"]
+    cpuset: 0-3
+    mem_limit: 768m
+
+volumes:
+  pgdata:
