@@ -44,6 +44,10 @@ Measured on a laptop without a GPU, with everything on the same machine. The
 
 ![Latency and ready workers while the load rises and falls](benchmarks/results/autoscaling.png)
 
+The Grafana dashboard while two workers serve 45 interactive requests/s and two jobs of 900 documents:
+
+![Grafana dashboard under mixed load](docs/dashboard.png)
+
 ## Quick start
 
 Needs Docker with Compose and about 5 GB of disk for the images.
