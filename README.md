@@ -27,6 +27,23 @@ flowchart LR
 - **Autoscaling on Kubernetes**, by queue (KEDA) or by CPU.
 - **Observability.** Metrics, a Grafana dashboard, alerts, and one trace from the HTTP request to the model.
 
+## Results
+
+Measured on a laptop without a GPU, with everything on the same machine. The
+[performance report](docs/performance_report.md) has the method, the spread and the limits.
+
+| | |
+|---|---|
+| Overload, twice the capacity of a worker | 32.5 requests/s answered in time; 2.7 with the first version of the scheduler |
+| Interactive requests next to a large background job | none of 1,612 timed out with fair sharing by tokens; all did with FIFO |
+| Batching texts of mixed length | 2.0x the throughput of fixed batches, level with no batching |
+| Batching short texts | 1.4x the throughput without batching |
+| ONNX int8 instead of PyTorch | 2.4x the throughput on short texts, same retrieval quality |
+| 10 worker kills and 3 control plane kills | no result missing, duplicated or changed |
+| Autoscaling when the load more than triples | latency recovers in 30 to 40 s by queue, 70 to 110 s by CPU |
+
+![Latency and ready workers while the load rises and falls](benchmarks/results/autoscaling.png)
+
 ## Quick start
 
 Needs Docker with Compose and about 5 GB of disk for the images.
@@ -84,6 +101,7 @@ the Go tests with the race detector, and starts the whole stack from scratch.
 - [Scheduling](docs/scheduling.md): policies, batching, fairness, overload
 - [Reliability](docs/reliability.md): leases, commits, what each crash does
 - [Protocol](docs/protocol.md): HTTP API, worker protocol, metrics
+- [Performance report](docs/performance_report.md): results and what they do not show
 - [Benchmarks](benchmarks/README.md): how to run them, method and limits
 
 ## Limits

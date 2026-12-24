@@ -1,0 +1,260 @@
+{
+ "experiment": "faults",
+ "provisional": false,
+ "quick": false,
+ "environment": {
+  "started_at": "2026-12-24T17:47:23+00:00",
+  "cpu": "Intel(R) Core(TM) Ultra 7 256V",
+  "logical_cpus": 8,
+  "memory_gb": 15.6,
+  "os": "Windows 10.0.26300",
+  "docker": {
+   "version": "29.6.2",
+   "cpus": 8,
+   "memory_gb": 7.5
+  },
+  "python": "3.11.9",
+  "git_commit": "eeac48d28886fea4771aa9c76014ff9174b15dcb",
+  "git_dirty": false,
+  "images": {
+   "relay-control-plane:dev": "sha256:b9cd6a045e5c089b97e85f1eff89b7730afdf7da27eadbb9bbc18d831e6121a1",
+   "relay-worker:dev": "sha256:23689affa73cf5ba3f898858a6565b324a39514cf329fca1627e1dbdb4afbe42",
+   "postgres:17.6": "sha256:00bc86618629af00d2937fdc5a5d63db3ff8450acf52f0636ec813c7f4902929"
+  }
+ },
+ "host_before": {
+  "cpu_percent": 11.9,
+  "memory_available_mb": 2584,
+  "on_ac_power": true,
+  "battery_percent": 80,
+  "other_containers": 8,
+  "warnings": []
+ },
+ "seed": 20240607,
+ "settings": {
+  "workers": 2,
+  "job": "45 s of the background capacity",
+  "leases": "heartbeat 2 s, offline after 6 s, lease 10 s (defaults)"
+ },
+ "runs": [
+  {
+   "variant": "undisturbed",
+   "rep": 0,
+   "events": [],
+   "checks": {
+    "items": 1372,
+    "job_state": "COMPLETED",
+    "job_counter_completed": 1372,
+    "missing_results": 0,
+    "duplicate_results": 0,
+    "unfinished_or_failed_items": 0,
+    "result_rows_written": 1372,
+    "result_rows_changed_later": 0,
+    "executions_started": 1372,
+    "items_retried": 0,
+    "max_attempts": 1,
+    "duration_s": 52.678146,
+    "api_completed": 1372,
+    "api_indices_complete": true,
+    "stale_items_reported": 0,
+    "embeddings_vs_undisturbed": null,
+    "passed": true
+   },
+   "at_s": 71.9,
+   "host_cpu_percent": 38.0
+  },
+  {
+   "variant": "worker kills",
+   "rep": 0,
+   "events": [
+    {
+     "target": "worker1",
+     "held_items": 18,
+     "first_reassigned_after_s": 6.314495,
+     "all_reassigned_after_s": 7.940297
+    },
+    {
+     "target": "worker2",
+     "held_items": 16,
+     "first_reassigned_after_s": 6.512002,
+     "all_reassigned_after_s": 6.512002
+    },
+    {
+     "target": "worker1",
+     "held_items": 16,
+     "first_reassigned_after_s": 6.714702,
+     "all_reassigned_after_s": 6.714702
+    },
+    {
+     "target": "worker2",
+     "held_items": 16,
+     "first_reassigned_after_s": 6.252624,
+     "all_reassigned_after_s": 6.252624
+    },
+    {
+     "target": "worker1",
+     "held_items": 16,
+     "first_reassigned_after_s": 5.795549,
+     "all_reassigned_after_s": 5.795549
+    }
+   ],
+   "checks": {
+    "items": 1372,
+    "job_state": "COMPLETED",
+    "job_counter_completed": 1372,
+    "missing_results": 0,
+    "duplicate_results": 0,
+    "unfinished_or_failed_items": 0,
+    "result_rows_written": 1372,
+    "result_rows_changed_later": 0,
+    "executions_started": 1454,
+    "items_retried": 82,
+    "max_attempts": 2,
+    "duration_s": 66.876081,
+    "api_completed": 1372,
+    "api_indices_complete": true,
+    "stale_items_reported": 0,
+    "embeddings_vs_undisturbed": {
+     "items": 1372,
+     "max_abs_difference": 8.195638656616211e-08,
+     "min_cosine": 1.0,
+     "mean_cosine": 1.0,
+     "bit_identical": 1366,
+     "max_cosine_with_the_neighbour": 0.8067202568054199
+    },
+    "passed": true
+   },
+   "at_s": 144.9,
+   "host_cpu_percent": 40.7
+  },
+  {
+   "variant": "control plane kills",
+   "rep": 0,
+   "events": [
+    {
+     "target": "control-plane",
+     "held_items": 37,
+     "held_items_run_again": 0,
+     "ready_after_s": 2.340909,
+     "first_commit_after_s": 4.619571,
+     "first_claim_after_s": 4.632176
+    },
+    {
+     "target": "control-plane",
+     "held_items": 32,
+     "held_items_run_again": 0,
+     "ready_after_s": 2.297194,
+     "first_commit_after_s": 4.322257,
+     "first_claim_after_s": 4.335883
+    },
+    {
+     "target": "control-plane",
+     "held_items": 32,
+     "held_items_run_again": 0,
+     "ready_after_s": 2.34811,
+     "first_commit_after_s": 4.23179,
+     "first_claim_after_s": 4.252327
+    }
+   ],
+   "checks": {
+    "items": 1372,
+    "job_state": "COMPLETED",
+    "job_counter_completed": 1372,
+    "missing_results": 0,
+    "duplicate_results": 0,
+    "unfinished_or_failed_items": 0,
+    "result_rows_written": 1372,
+    "result_rows_changed_later": 0,
+    "executions_started": 1372,
+    "items_retried": 0,
+    "max_attempts": 1,
+    "duration_s": 63.489736,
+    "api_completed": 1372,
+    "api_indices_complete": true,
+    "stale_items_reported": 0,
+    "embeddings_vs_undisturbed": {
+     "items": 1372,
+     "max_abs_difference": 0.0,
+     "min_cosine": 1.0,
+     "mean_cosine": 1.0,
+     "bit_identical": 1372,
+     "max_cosine_with_the_neighbour": 0.8067202568054199
+    },
+    "passed": true
+   },
+   "at_s": 214.3,
+   "host_cpu_percent": 35.4
+  },
+  {
+   "variant": "worker kills",
+   "rep": 1,
+   "events": [
+    {
+     "target": "worker1",
+     "held_items": 18,
+     "first_reassigned_after_s": 6.800029,
+     "all_reassigned_after_s": 7.94482
+    },
+    {
+     "target": "worker2",
+     "held_items": 16,
+     "first_reassigned_after_s": 7.051469,
+     "all_reassigned_after_s": 7.051469
+    },
+    {
+     "target": "worker1",
+     "held_items": 16,
+     "first_reassigned_after_s": 4.525809,
+     "all_reassigned_after_s": 4.525809
+    },
+    {
+     "target": "worker2",
+     "held_items": 16,
+     "first_reassigned_after_s": 4.742639,
+     "all_reassigned_after_s": 4.742639
+    },
+    {
+     "target": "worker1",
+     "held_items": 16,
+     "first_reassigned_after_s": 5.80219,
+     "all_reassigned_after_s": 5.80219
+    }
+   ],
+   "checks": {
+    "items": 1372,
+    "job_state": "COMPLETED",
+    "job_counter_completed": 1372,
+    "missing_results": 0,
+    "duplicate_results": 0,
+    "unfinished_or_failed_items": 0,
+    "result_rows_written": 1372,
+    "result_rows_changed_later": 0,
+    "executions_started": 1454,
+    "items_retried": 82,
+    "max_attempts": 2,
+    "duration_s": 62.39459,
+    "api_completed": 1372,
+    "api_indices_complete": true,
+    "stale_items_reported": 0,
+    "embeddings_vs_undisturbed": {
+     "items": 1372,
+     "max_abs_difference": 8.195638656616211e-08,
+     "min_cosine": 1.0,
+     "mean_cosine": 1.0,
+     "bit_identical": 1366,
+     "max_cosine_with_the_neighbour": 0.8067202568054199
+    },
+    "passed": true
+   },
+   "at_s": 282.7,
+   "host_cpu_percent": 38.7
+  }
+ ],
+ "calibration": {
+  "background_capacity_items_per_s": 30.5,
+  "background_batch_ms": 1175.4,
+  "job_items": 1372
+ },
+ "duration_s": 284.0,
+ "finished": true
+}

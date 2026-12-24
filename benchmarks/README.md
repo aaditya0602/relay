@@ -21,7 +21,15 @@ python benchmarks/run.py --quick all     # smoke test, not for quoting
 
 `all` is planned to take about 45 minutes on an idle machine. It needs about 4 GB of memory in the
 Docker VM for the four workers of the scaling experiment. It does not include `autoscaling.py`,
-which runs on the Kind cluster.
+which runs on the Kind cluster:
+
+```sh
+make kind-up SCALING=queue-autoscaling   # or cpu-autoscaling
+python benchmarks/autoscaling.py queue-autoscaling --worker-rate 25 --high 2
+```
+
+`--worker-rate` is the number of mixed texts one worker handles per second, and `--high` the high load in
+units of it. Each combination was run once.
 
 To repeat the overload comparison, build the control plane from before the change and name it:
 

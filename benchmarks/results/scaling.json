@@ -1,0 +1,425 @@
+{
+ "experiment": "scaling",
+ "provisional": false,
+ "quick": false,
+ "environment": {
+  "started_at": "2026-12-24T17:40:57+00:00",
+  "cpu": "Intel(R) Core(TM) Ultra 7 256V",
+  "logical_cpus": 8,
+  "memory_gb": 15.6,
+  "os": "Windows 10.0.26300",
+  "docker": {
+   "version": "29.6.2",
+   "cpus": 8,
+   "memory_gb": 7.5
+  },
+  "python": "3.11.9",
+  "git_commit": "eeac48d28886fea4771aa9c76014ff9174b15dcb",
+  "git_dirty": false,
+  "images": {
+   "relay-control-plane:dev": "sha256:b9cd6a045e5c089b97e85f1eff89b7730afdf7da27eadbb9bbc18d831e6121a1",
+   "relay-worker:dev": "sha256:23689affa73cf5ba3f898858a6565b324a39514cf329fca1627e1dbdb4afbe42",
+   "postgres:17.6": "sha256:00bc86618629af00d2937fdc5a5d63db3ff8450acf52f0636ec813c7f4902929"
+  }
+ },
+ "host_before": {
+  "cpu_percent": 11.0,
+  "memory_available_mb": 1850,
+  "on_ac_power": true,
+  "battery_percent": 80,
+  "other_containers": 8,
+  "warnings": []
+ },
+ "seed": 20240607,
+ "settings": {
+  "workers": [
+   1,
+   2,
+   4
+  ],
+  "window_s": 12,
+  "reps": 3
+ },
+ "runs": [
+  {
+   "variant": "short x1",
+   "rep": 0,
+   "kind": "short",
+   "workers": 1,
+   "rate": {
+    "items_per_s": 124.41,
+    "batches_per_s": 3.888
+   },
+   "busy_share": 0.9347,
+   "background": {
+    "batches": 46,
+    "mean_batch_size": 32.0,
+    "padding_share": 0.3104,
+    "tokens_per_s": 2849.5,
+    "tokens_per_busy_s": 3094.4,
+    "mean_execution_ms": 240.4
+   },
+   "at_s": 22.3,
+   "host_cpu_percent": 33.7
+  },
+  {
+   "variant": "short x4",
+   "rep": 0,
+   "kind": "short",
+   "workers": 4,
+   "rate": {
+    "items_per_s": 400.9,
+    "batches_per_s": 12.528
+   },
+   "busy_share": 0.9393,
+   "background": {
+    "batches": 149,
+    "mean_batch_size": 32.0,
+    "padding_share": 0.2987,
+    "tokens_per_s": 8873.6,
+    "tokens_per_busy_s": 2384.2,
+    "mean_execution_ms": 299.9
+   },
+   "at_s": 43.7,
+   "host_cpu_percent": 60.5
+  },
+  {
+   "variant": "long x4",
+   "rep": 0,
+   "kind": "long",
+   "workers": 4,
+   "rate": {
+    "items_per_s": 45.83,
+    "batches_per_s": 2.808
+   },
+   "busy_share": 1.0444,
+   "background": {
+    "batches": 32,
+    "mean_batch_size": 16.38,
+    "padding_share": 0.0442,
+    "tokens_per_s": 10560.1,
+    "tokens_per_busy_s": 2663.1,
+    "mean_execution_ms": 1487.8
+   },
+   "at_s": 64.6,
+   "host_cpu_percent": 56.5
+  },
+  {
+   "variant": "short x2",
+   "rep": 0,
+   "kind": "short",
+   "workers": 2,
+   "rate": {
+    "items_per_s": 205.09,
+    "batches_per_s": 6.409
+   },
+   "busy_share": 0.9412,
+   "background": {
+    "batches": 77,
+    "mean_batch_size": 32.0,
+    "padding_share": 0.3043,
+    "tokens_per_s": 4580.1,
+    "tokens_per_busy_s": 2464.4,
+    "mean_execution_ms": 293.7
+   },
+   "at_s": 81.6,
+   "host_cpu_percent": 46.5
+  },
+  {
+   "variant": "long x1",
+   "rep": 0,
+   "kind": "long",
+   "workers": 1,
+   "rate": {
+    "items_per_s": 14.26,
+    "batches_per_s": 0.802
+   },
+   "busy_share": 0.9909,
+   "background": {
+    "batches": 10,
+    "mean_batch_size": 17.6,
+    "padding_share": 0.1291,
+    "tokens_per_s": 3065.7,
+    "tokens_per_busy_s": 2980.1,
+    "mean_execution_ms": 1235.5
+   },
+   "at_s": 98.1,
+   "host_cpu_percent": 33.5
+  },
+  {
+   "variant": "long x2",
+   "rep": 0,
+   "kind": "long",
+   "workers": 2,
+   "rate": {
+    "items_per_s": 24.15,
+    "batches_per_s": 1.456
+   },
+   "busy_share": 0.9709,
+   "background": {
+    "batches": 18,
+    "mean_batch_size": 16.11,
+    "padding_share": 0.0747,
+    "tokens_per_s": 5802.1,
+    "tokens_per_busy_s": 2903.0,
+    "mean_execution_ms": 1333.6
+   },
+   "at_s": 115.0,
+   "host_cpu_percent": 45.4
+  },
+  {
+   "variant": "short x2",
+   "rep": 1,
+   "kind": "short",
+   "workers": 2,
+   "rate": {
+    "items_per_s": 213.79,
+    "batches_per_s": 6.681
+   },
+   "busy_share": 0.9641,
+   "background": {
+    "batches": 78,
+    "mean_batch_size": 32.0,
+    "padding_share": 0.2991,
+    "tokens_per_s": 4798.8,
+    "tokens_per_busy_s": 2558.5,
+    "mean_execution_ms": 288.6
+   },
+   "at_s": 135.3,
+   "host_cpu_percent": 42.8
+  },
+  {
+   "variant": "short x1",
+   "rep": 1,
+   "kind": "short",
+   "workers": 1,
+   "rate": {
+    "items_per_s": 119.32,
+    "batches_per_s": 3.729
+   },
+   "busy_share": 0.939,
+   "background": {
+    "batches": 45,
+    "mean_batch_size": 32.0,
+    "padding_share": 0.2956,
+    "tokens_per_s": 2815.2,
+    "tokens_per_busy_s": 2984.5,
+    "mean_execution_ms": 251.8
+   },
+   "at_s": 155.3,
+   "host_cpu_percent": 28.2
+  },
+  {
+   "variant": "long x4",
+   "rep": 1,
+   "kind": "long",
+   "workers": 4,
+   "rate": {
+    "items_per_s": 48.28,
+    "batches_per_s": 2.923
+   },
+   "busy_share": 1.0811,
+   "background": {
+    "batches": 32,
+    "mean_batch_size": 16.31,
+    "padding_share": 0.0443,
+    "tokens_per_s": 10484.9,
+    "tokens_per_busy_s": 2659.8,
+    "mean_execution_ms": 1479.4
+   },
+   "at_s": 176.1,
+   "host_cpu_percent": 58.4
+  },
+  {
+   "variant": "long x2",
+   "rep": 1,
+   "kind": "long",
+   "workers": 2,
+   "rate": {
+    "items_per_s": 24.31,
+    "batches_per_s": 1.476
+   },
+   "busy_share": 1.0443,
+   "background": {
+    "batches": 18,
+    "mean_batch_size": 16.39,
+    "padding_share": 0.0747,
+    "tokens_per_s": 5766.3,
+    "tokens_per_busy_s": 2718.5,
+    "mean_execution_ms": 1415.0
+   },
+   "at_s": 193.1,
+   "host_cpu_percent": 54.1
+  },
+  {
+   "variant": "short x4",
+   "rep": 1,
+   "kind": "short",
+   "workers": 4,
+   "rate": {
+    "items_per_s": 331.38,
+    "batches_per_s": 10.356
+   },
+   "busy_share": 0.9108,
+   "background": {
+    "batches": 125,
+    "mean_batch_size": 32.0,
+    "padding_share": 0.3018,
+    "tokens_per_s": 7393.7,
+    "tokens_per_busy_s": 2019.6,
+    "mean_execution_ms": 351.8
+   },
+   "at_s": 214.8,
+   "host_cpu_percent": 65.5
+  },
+  {
+   "variant": "long x1",
+   "rep": 1,
+   "kind": "long",
+   "workers": 1,
+   "rate": {
+    "items_per_s": 13.31,
+    "batches_per_s": 0.729
+   },
+   "busy_share": 0.949,
+   "background": {
+    "batches": 9,
+    "mean_batch_size": 18.0,
+    "padding_share": 0.1355,
+    "tokens_per_s": 2732.4,
+    "tokens_per_busy_s": 2801.5,
+    "mean_execution_ms": 1301.8
+   },
+   "at_s": 232.1,
+   "host_cpu_percent": 37.9
+  },
+  {
+   "variant": "long x4",
+   "rep": 2,
+   "kind": "long",
+   "workers": 4,
+   "rate": {
+    "items_per_s": 41.69,
+    "batches_per_s": 2.561
+   },
+   "busy_share": 1.0217,
+   "background": {
+    "batches": 30,
+    "mean_batch_size": 16.23,
+    "padding_share": 0.0403,
+    "tokens_per_s": 9853.8,
+    "tokens_per_busy_s": 2472.0,
+    "mean_execution_ms": 1595.8
+   },
+   "at_s": 253.6,
+   "host_cpu_percent": 66.6
+  },
+  {
+   "variant": "long x1",
+   "rep": 2,
+   "kind": "long",
+   "workers": 1,
+   "rate": {
+    "items_per_s": 13.34,
+    "batches_per_s": 0.8
+   },
+   "busy_share": 1.0139,
+   "background": {
+    "batches": 10,
+    "mean_batch_size": 16.6,
+    "padding_share": 0.1318,
+    "tokens_per_s": 3070.6,
+    "tokens_per_busy_s": 2910.4,
+    "mean_execution_ms": 1267.4
+   },
+   "at_s": 274.2,
+   "host_cpu_percent": 32.1
+  },
+  {
+   "variant": "short x4",
+   "rep": 2,
+   "kind": "short",
+   "workers": 4,
+   "rate": {
+    "items_per_s": 365.81,
+    "batches_per_s": 11.432
+   },
+   "busy_share": 0.9377,
+   "background": {
+    "batches": 136,
+    "mean_batch_size": 32.0,
+    "padding_share": 0.2952,
+    "tokens_per_s": 8100.2,
+    "tokens_per_busy_s": 2180.1,
+    "mean_execution_ms": 328.1
+   },
+   "at_s": 295.4,
+   "host_cpu_percent": 60.4
+  },
+  {
+   "variant": "short x1",
+   "rep": 2,
+   "kind": "short",
+   "workers": 1,
+   "rate": {
+    "items_per_s": 110.5,
+    "batches_per_s": 3.453
+   },
+   "busy_share": 0.9596,
+   "background": {
+    "batches": 42,
+    "mean_batch_size": 32.0,
+    "padding_share": 0.3091,
+    "tokens_per_s": 2533.2,
+    "tokens_per_busy_s": 2606.3,
+    "mean_execution_ms": 277.9
+   },
+   "at_s": 312.6,
+   "host_cpu_percent": 36.8
+  },
+  {
+   "variant": "long x2",
+   "rep": 2,
+   "kind": "long",
+   "workers": 2,
+   "rate": {
+    "items_per_s": 24.79,
+    "batches_per_s": 1.539
+   },
+   "busy_share": 0.9886,
+   "background": {
+    "batches": 19,
+    "mean_batch_size": 16.11,
+    "padding_share": 0.0625,
+    "tokens_per_s": 6129.7,
+    "tokens_per_busy_s": 3016.2,
+    "mean_execution_ms": 1284.7
+   },
+   "at_s": 332.5,
+   "host_cpu_percent": 37.8
+  },
+  {
+   "variant": "short x2",
+   "rep": 2,
+   "kind": "short",
+   "workers": 2,
+   "rate": {
+    "items_per_s": 216.26,
+    "batches_per_s": 6.758
+   },
+   "busy_share": 0.9552,
+   "background": {
+    "batches": 80,
+    "mean_batch_size": 32.0,
+    "padding_share": 0.2994,
+    "tokens_per_s": 4808.7,
+    "tokens_per_busy_s": 2554.1,
+    "mean_execution_ms": 282.7
+   },
+   "at_s": 353.0,
+   "host_cpu_percent": 38.5
+  }
+ ],
+ "duration_s": 355.0,
+ "finished": true
+}

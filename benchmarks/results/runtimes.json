@@ -1,0 +1,545 @@
+{
+ "experiment": "runtimes",
+ "provisional": false,
+ "quick": false,
+ "environment": {
+  "started_at": "2026-12-24T17:52:37+00:00",
+  "cpu": "Intel(R) Core(TM) Ultra 7 256V",
+  "logical_cpus": 8,
+  "memory_gb": 15.6,
+  "os": "Windows 10.0.26300",
+  "docker": {
+   "version": "29.6.2",
+   "cpus": 8,
+   "memory_gb": 7.5
+  },
+  "python": "3.11.9",
+  "git_commit": "eeac48d28886fea4771aa9c76014ff9174b15dcb",
+  "git_dirty": false,
+  "images": {
+   "relay-control-plane:dev": "sha256:b9cd6a045e5c089b97e85f1eff89b7730afdf7da27eadbb9bbc18d831e6121a1",
+   "relay-worker:dev": "sha256:23689affa73cf5ba3f898858a6565b324a39514cf329fca1627e1dbdb4afbe42",
+   "postgres:17.6": "sha256:00bc86618629af00d2937fdc5a5d63db3ff8450acf52f0636ec813c7f4902929"
+  }
+ },
+ "host_before": {
+  "cpu_percent": 13.5,
+  "memory_available_mb": 2983,
+  "on_ac_power": true,
+  "battery_percent": 80,
+  "other_containers": 8,
+  "warnings": []
+ },
+ "seed": 20240607,
+ "settings": {
+  "slo_ms": 200,
+  "runtimes": [
+   "torch",
+   "onnx",
+   "onnx-int8"
+  ],
+  "saturation_s": 6,
+  "reps": 2
+ },
+ "runs": [
+  {
+   "variant": "onnx-int8",
+   "rep": 0,
+   "short": {
+    "throughput_rps": 328.4,
+    "failed": 0,
+    "generator_cpu": 0.028,
+    "interactive": {
+     "batches": 87,
+     "mean_batch_size": 22.76,
+     "padding_share": 0.3255,
+     "tokens_per_s": 7361.8,
+     "tokens_per_busy_s": 7635.0,
+     "mean_execution_ms": 66.5
+    }
+   },
+   "open": {
+    "offered": 532,
+    "offered_rps": 66.5,
+    "ok": 532,
+    "timeouts": 0,
+    "rejected": 0,
+    "errors": 0,
+    "goodput_rps": 66.5,
+    "within_slo_share": 1.0,
+    "latency_ms": {
+     "p50": 17.42,
+     "p95": 26.04,
+     "p99": 33.23
+    },
+    "latency_ms_successful_only": {
+     "p50": 17.42,
+     "p95": 26.04,
+     "p99": 33.23
+    },
+    "queue_ms_p50": 10.28,
+    "send_lag_ms": {
+     "p99": 2.16,
+     "max": 2.51
+    },
+    "generator_cpu": 0.021,
+    "interactive": {
+     "batches": 313,
+     "mean_batch_size": 1.7,
+     "padding_share": 0.155,
+     "tokens_per_s": 1492.6,
+     "tokens_per_busy_s": 6655.9,
+     "mean_execution_ms": 5.7
+    },
+    "background": {
+     "batches": 0,
+     "mean_batch_size": null,
+     "padding_share": null,
+     "tokens_per_s": 0.0,
+     "tokens_per_busy_s": null,
+     "mean_execution_ms": null
+    }
+   },
+   "mixed": {
+    "throughput_rps": 49.8,
+    "failed": 0,
+    "generator_cpu": 0.008,
+    "interactive": {
+     "batches": 67,
+     "mean_batch_size": 11.06,
+     "padding_share": 0.0608,
+     "tokens_per_s": 6807.7,
+     "tokens_per_busy_s": 6788.5,
+     "mean_execution_ms": 224.5
+    }
+   },
+   "embeddings_vs_first_runtime": {
+    "items": 60,
+    "max_abs_difference": 0.028832927346229553,
+    "min_cosine": 0.9880526661872864,
+    "mean_cosine": 0.9922512173652649,
+    "bit_identical": 0,
+    "max_cosine_with_the_neighbour": 0.3111473321914673
+   },
+   "at_s": 58.3,
+   "host_cpu_percent": 33.9
+  },
+  {
+   "variant": "torch",
+   "rep": 0,
+   "short": {
+    "throughput_rps": 136.0,
+    "failed": 0,
+    "generator_cpu": 0.021,
+    "interactive": {
+     "batches": 30,
+     "mean_batch_size": 27.17,
+     "padding_share": 0.3225,
+     "tokens_per_s": 2962.2,
+     "tokens_per_busy_s": 3043.3,
+     "mean_execution_ms": 194.7
+    }
+   },
+   "open": {
+    "offered": 532,
+    "offered_rps": 66.5,
+    "ok": 532,
+    "timeouts": 0,
+    "rejected": 0,
+    "errors": 0,
+    "goodput_rps": 66.5,
+    "within_slo_share": 1.0,
+    "latency_ms": {
+     "p50": 30.91,
+     "p95": 64.64,
+     "p99": 79.38
+    },
+    "latency_ms_successful_only": {
+     "p50": 30.91,
+     "p95": 64.64,
+     "p99": 79.38
+    },
+    "queue_ms_p50": 10.4,
+    "send_lag_ms": {
+     "p99": 2.21,
+     "max": 2.97
+    },
+    "generator_cpu": 0.021,
+    "interactive": {
+     "batches": 281,
+     "mean_batch_size": 1.89,
+     "padding_share": 0.1754,
+     "tokens_per_s": 1494.4,
+     "tokens_per_busy_s": 2643.3,
+     "mean_execution_ms": 16.0
+    },
+    "background": {
+     "batches": 0,
+     "mean_batch_size": null,
+     "padding_share": null,
+     "tokens_per_s": 0.0,
+     "tokens_per_busy_s": null,
+     "mean_execution_ms": null
+    }
+   },
+   "mixed": {
+    "throughput_rps": 25.1,
+    "failed": 0,
+    "generator_cpu": 0.007,
+    "interactive": {
+     "batches": 30,
+     "mean_batch_size": 12.3,
+     "padding_share": 0.0582,
+     "tokens_per_s": 3751.8,
+     "tokens_per_busy_s": 3632.1,
+     "mean_execution_ms": 516.4
+    }
+   },
+   "embeddings_vs_first_runtime": {
+    "items": 60,
+    "max_abs_difference": 0.0,
+    "min_cosine": 1.0,
+    "mean_cosine": 1.0,
+    "bit_identical": 60,
+    "max_cosine_with_the_neighbour": 0.3116874098777771
+   },
+   "at_s": 97.5,
+   "host_cpu_percent": 29.5
+  },
+  {
+   "variant": "onnx",
+   "rep": 0,
+   "short": {
+    "throughput_rps": 136.1,
+    "failed": 0,
+    "generator_cpu": 0.021,
+    "interactive": {
+     "batches": 44,
+     "mean_batch_size": 17.91,
+     "padding_share": 0.2931,
+     "tokens_per_s": 2935.9,
+     "tokens_per_busy_s": 3036.9,
+     "mean_execution_ms": 131.8
+    }
+   },
+   "open": {
+    "offered": 532,
+    "offered_rps": 66.5,
+    "ok": 532,
+    "timeouts": 0,
+    "rejected": 0,
+    "errors": 0,
+    "goodput_rps": 66.5,
+    "within_slo_share": 1.0,
+    "latency_ms": {
+     "p50": 27.12,
+     "p95": 57.46,
+     "p99": 85.1
+    },
+    "latency_ms_successful_only": {
+     "p50": 27.12,
+     "p95": 57.46,
+     "p99": 85.1
+    },
+    "queue_ms_p50": 10.38,
+    "send_lag_ms": {
+     "p99": 2.2,
+     "max": 2.42
+    },
+    "generator_cpu": 0.023,
+    "interactive": {
+     "batches": 296,
+     "mean_batch_size": 1.8,
+     "padding_share": 0.1592,
+     "tokens_per_s": 1494.4,
+     "tokens_per_busy_s": 3064.7,
+     "mean_execution_ms": 13.1
+    },
+    "background": {
+     "batches": 0,
+     "mean_batch_size": null,
+     "padding_share": null,
+     "tokens_per_s": 0.0,
+     "tokens_per_busy_s": null,
+     "mean_execution_ms": null
+    }
+   },
+   "mixed": {
+    "throughput_rps": 22.8,
+    "failed": 0,
+    "generator_cpu": 0.006,
+    "interactive": {
+     "batches": 38,
+     "mean_batch_size": 9.08,
+     "padding_share": 0.0497,
+     "tokens_per_s": 3220.4,
+     "tokens_per_busy_s": 3321.3,
+     "mean_execution_ms": 382.8
+    }
+   },
+   "embeddings_vs_first_runtime": {
+    "items": 60,
+    "max_abs_difference": 1.564621925354004e-07,
+    "min_cosine": 0.9999999403953552,
+    "mean_cosine": 1.0,
+    "bit_identical": 0,
+    "max_cosine_with_the_neighbour": 0.3116874098777771
+   },
+   "at_s": 138.4,
+   "host_cpu_percent": 33.2
+  },
+  {
+   "variant": "onnx-int8",
+   "rep": 1,
+   "short": {
+    "throughput_rps": 281.2,
+    "failed": 0,
+    "generator_cpu": 0.035,
+    "interactive": {
+     "batches": 71,
+     "mean_batch_size": 23.73,
+     "padding_share": 0.34,
+     "tokens_per_s": 6438.2,
+     "tokens_per_busy_s": 6551.6,
+     "mean_execution_ms": 83.0
+    }
+   },
+   "open": {
+    "offered": 585,
+    "offered_rps": 73.1,
+    "ok": 585,
+    "timeouts": 0,
+    "rejected": 0,
+    "errors": 0,
+    "goodput_rps": 73.1,
+    "within_slo_share": 1.0,
+    "latency_ms": {
+     "p50": 17.66,
+     "p95": 26.51,
+     "p99": 37.51
+    },
+    "latency_ms_successful_only": {
+     "p50": 17.66,
+     "p95": 26.51,
+     "p99": 37.51
+    },
+    "queue_ms_p50": 10.28,
+    "send_lag_ms": {
+     "p99": 2.13,
+     "max": 2.27
+    },
+    "generator_cpu": 0.023,
+    "interactive": {
+     "batches": 323,
+     "mean_batch_size": 1.81,
+     "padding_share": 0.1609,
+     "tokens_per_s": 1640.2,
+     "tokens_per_busy_s": 6737.7,
+     "mean_execution_ms": 6.0
+    },
+    "background": {
+     "batches": 0,
+     "mean_batch_size": null,
+     "padding_share": null,
+     "tokens_per_s": 0.0,
+     "tokens_per_busy_s": null,
+     "mean_execution_ms": null
+    }
+   },
+   "mixed": {
+    "throughput_rps": 49.3,
+    "failed": 0,
+    "generator_cpu": 0.01,
+    "interactive": {
+     "batches": 74,
+     "mean_batch_size": 9.66,
+     "padding_share": 0.0877,
+     "tokens_per_s": 6006.0,
+     "tokens_per_busy_s": 6249.8,
+     "mean_execution_ms": 194.8
+    }
+   },
+   "embeddings_vs_first_runtime": {
+    "items": 60,
+    "max_abs_difference": 0.028832927346229553,
+    "min_cosine": 0.9880526661872864,
+    "mean_cosine": 0.9922512173652649,
+    "bit_identical": 0,
+    "max_cosine_with_the_neighbour": 0.3111473321914673
+   },
+   "at_s": 180.6,
+   "host_cpu_percent": 35.3
+  },
+  {
+   "variant": "onnx",
+   "rep": 1,
+   "short": {
+    "throughput_rps": 126.3,
+    "failed": 0,
+    "generator_cpu": 0.02,
+    "interactive": {
+     "batches": 45,
+     "mean_batch_size": 17.51,
+     "padding_share": 0.3271,
+     "tokens_per_s": 3029.3,
+     "tokens_per_busy_s": 2970.4,
+     "mean_execution_ms": 136.0
+    }
+   },
+   "open": {
+    "offered": 585,
+    "offered_rps": 73.1,
+    "ok": 585,
+    "timeouts": 0,
+    "rejected": 0,
+    "errors": 0,
+    "goodput_rps": 73.1,
+    "within_slo_share": 1.0,
+    "latency_ms": {
+     "p50": 28.49,
+     "p95": 57.16,
+     "p99": 87.47
+    },
+    "latency_ms_successful_only": {
+     "p50": 28.49,
+     "p95": 57.16,
+     "p99": 87.47
+    },
+    "queue_ms_p50": 10.37,
+    "send_lag_ms": {
+     "p99": 2.19,
+     "max": 4.42
+    },
+    "generator_cpu": 0.025,
+    "interactive": {
+     "batches": 294,
+     "mean_batch_size": 1.99,
+     "padding_share": 0.1719,
+     "tokens_per_s": 1637.2,
+     "tokens_per_busy_s": 3063.6,
+     "mean_execution_ms": 14.5
+    },
+    "background": {
+     "batches": 0,
+     "mean_batch_size": null,
+     "padding_share": null,
+     "tokens_per_s": 0.0,
+     "tokens_per_busy_s": null,
+     "mean_execution_ms": null
+    }
+   },
+   "mixed": {
+    "throughput_rps": 24.5,
+    "failed": 0,
+    "generator_cpu": 0.007,
+    "interactive": {
+     "batches": 33,
+     "mean_batch_size": 10.67,
+     "padding_share": 0.0887,
+     "tokens_per_s": 2914.0,
+     "tokens_per_busy_s": 3147.6,
+     "mean_execution_ms": 420.8
+    }
+   },
+   "embeddings_vs_first_runtime": {
+    "items": 60,
+    "max_abs_difference": 1.564621925354004e-07,
+    "min_cosine": 0.9999999403953552,
+    "mean_cosine": 1.0,
+    "bit_identical": 0,
+    "max_cosine_with_the_neighbour": 0.3116874098777771
+   },
+   "at_s": 224.1,
+   "host_cpu_percent": 35.6
+  },
+  {
+   "variant": "torch",
+   "rep": 1,
+   "short": {
+    "throughput_rps": 114.0,
+    "failed": 0,
+    "generator_cpu": 0.02,
+    "interactive": {
+     "batches": 22,
+     "mean_batch_size": 30.91,
+     "padding_share": 0.3667,
+     "tokens_per_s": 2688.3,
+     "tokens_per_busy_s": 2603.5,
+     "mean_execution_ms": 269.3
+    }
+   },
+   "open": {
+    "offered": 585,
+    "offered_rps": 73.1,
+    "ok": 585,
+    "timeouts": 0,
+    "rejected": 0,
+    "errors": 0,
+    "goodput_rps": 73.1,
+    "within_slo_share": 1.0,
+    "latency_ms": {
+     "p50": 33.58,
+     "p95": 90.65,
+     "p99": 132.75
+    },
+    "latency_ms_successful_only": {
+     "p50": 33.58,
+     "p95": 90.65,
+     "p99": 132.75
+    },
+    "queue_ms_p50": 10.42,
+    "send_lag_ms": {
+     "p99": 2.18,
+     "max": 2.41
+    },
+    "generator_cpu": 0.023,
+    "interactive": {
+     "batches": 270,
+     "mean_batch_size": 2.17,
+     "padding_share": 0.2063,
+     "tokens_per_s": 1637.4,
+     "tokens_per_busy_s": 2616.7,
+     "mean_execution_ms": 18.5
+    },
+    "background": {
+     "batches": 0,
+     "mean_batch_size": null,
+     "padding_share": null,
+     "tokens_per_s": 0.0,
+     "tokens_per_busy_s": null,
+     "mean_execution_ms": null
+    }
+   },
+   "mixed": {
+    "throughput_rps": 27.6,
+    "failed": 0,
+    "generator_cpu": 0.007,
+    "interactive": {
+     "batches": 36,
+     "mean_batch_size": 11.42,
+     "padding_share": 0.1044,
+     "tokens_per_s": 3539.3,
+     "tokens_per_busy_s": 3570.9,
+     "mean_execution_ms": 413.0
+    }
+   },
+   "embeddings_vs_first_runtime": {
+    "items": 60,
+    "max_abs_difference": 0.0,
+    "min_cosine": 1.0,
+    "mean_cosine": 1.0,
+    "bit_identical": 60,
+    "max_cosine_with_the_neighbour": 0.3116874098777771
+   },
+   "at_s": 266.9,
+   "host_cpu_percent": 32.5
+  }
+ ],
+ "calibration": {
+  "runtime": "torch",
+  "capacity_rps": 113.8,
+  "offered_rps": 68.3
+ },
+ "duration_s": 268.7,
+ "finished": true
+}

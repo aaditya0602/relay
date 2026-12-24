@@ -1,0 +1,726 @@
+{
+ "experiment": "overload",
+ "provisional": false,
+ "quick": false,
+ "environment": {
+  "started_at": "2026-12-24T17:35:25+00:00",
+  "cpu": "Intel(R) Core(TM) Ultra 7 256V",
+  "logical_cpus": 8,
+  "memory_gb": 15.6,
+  "os": "Windows 10.0.26300",
+  "docker": {
+   "version": "29.6.2",
+   "cpus": 8,
+   "memory_gb": 7.5
+  },
+  "python": "3.11.9",
+  "git_commit": "eeac48d28886fea4771aa9c76014ff9174b15dcb",
+  "git_dirty": false,
+  "images": {
+   "relay-control-plane:dev": "sha256:b9cd6a045e5c089b97e85f1eff89b7730afdf7da27eadbb9bbc18d831e6121a1",
+   "relay-worker:dev": "sha256:23689affa73cf5ba3f898858a6565b324a39514cf329fca1627e1dbdb4afbe42",
+   "postgres:17.6": "sha256:00bc86618629af00d2937fdc5a5d63db3ff8450acf52f0636ec813c7f4902929"
+  }
+ },
+ "host_before": {
+  "cpu_percent": 13.2,
+  "memory_available_mb": 2322,
+  "on_ac_power": true,
+  "battery_percent": 80,
+  "other_containers": 8,
+  "warnings": []
+ },
+ "seed": 20240607,
+ "settings": {
+  "workers": 1,
+  "slo_ms": 5000,
+  "timeout_ms": 5000,
+  "loads": [
+   0.5,
+   1,
+   2,
+   4
+  ],
+  "warm_s": 4,
+  "open_s": 9,
+  "reps": 2,
+  "before_image": {
+   "relay-control-plane:before-overload-fix": "sha256:4961860b1525510415a1617be17b8b2e465cd6eb0e7ea741b1bace62fbee52ef"
+  }
+ },
+ "runs": [
+  {
+   "variant": "4x",
+   "rep": 0,
+   "load": 4,
+   "before": false,
+   "open": {
+    "offered": 1090,
+    "offered_rps": 121.1,
+    "ok": 317,
+    "timeouts": 773,
+    "rejected": 0,
+    "errors": 0,
+    "goodput_rps": 35.2,
+    "within_slo_share": 0.2908,
+    "latency_ms": {
+     "p50": null,
+     "p95": null,
+     "p99": null
+    },
+    "latency_ms_successful_only": {
+     "p50": 3998.69,
+     "p95": 4886.67,
+     "p99": 4923.54
+    },
+    "queue_ms_p50": 3610.99,
+    "send_lag_ms": {
+     "p99": 2.2,
+     "max": 3.97
+    },
+    "generator_cpu": 0.043,
+    "interactive": {
+     "batches": 17,
+     "mean_batch_size": 21.41,
+     "padding_share": 0.13,
+     "tokens_per_s": 3540.8,
+     "tokens_per_busy_s": 3293.2,
+     "mean_execution_ms": 569.2
+    },
+    "background": {
+     "batches": 0,
+     "mean_batch_size": null,
+     "padding_share": null,
+     "tokens_per_s": 0.0,
+     "tokens_per_busy_s": null,
+     "mean_execution_ms": null
+    }
+   },
+   "goodput_of_capacity": 1.201,
+   "requests": 1539,
+   "expired": 983,
+   "stale": 0,
+   "answered_short": 0.3672,
+   "answered_long": 0.2153,
+   "at_s": 51.3,
+   "host_cpu_percent": 32.9
+  },
+  {
+   "variant": "4x, before",
+   "rep": 0,
+   "load": 4,
+   "before": true,
+   "open": {
+    "offered": 1090,
+    "offered_rps": 121.1,
+    "ok": 73,
+    "timeouts": 1017,
+    "rejected": 0,
+    "errors": 0,
+    "goodput_rps": 8.0,
+    "within_slo_share": 0.0661,
+    "latency_ms": {
+     "p50": null,
+     "p95": null,
+     "p99": null
+    },
+    "latency_ms_successful_only": {
+     "p50": 4607.26,
+     "p95": 4975.23,
+     "p99": 5000.55
+    },
+    "queue_ms_p50": 4353.59,
+    "send_lag_ms": {
+     "p99": 2.12,
+     "max": 5.18
+    },
+    "generator_cpu": 0.047,
+    "interactive": {
+     "batches": 7,
+     "mean_batch_size": 32.0,
+     "padding_share": 0.1993,
+     "tokens_per_s": 3094.7,
+     "tokens_per_busy_s": 2875.8,
+     "mean_execution_ms": 1383.6
+    },
+    "background": {
+     "batches": 0,
+     "mean_batch_size": null,
+     "padding_share": null,
+     "tokens_per_s": 0.0,
+     "tokens_per_busy_s": null,
+     "mean_execution_ms": null
+    }
+   },
+   "goodput_of_capacity": 0.273,
+   "requests": 1539,
+   "expired": 1145,
+   "stale": 220,
+   "answered_short": 0.1347,
+   "answered_long": 0.0,
+   "at_s": 72.7,
+   "host_cpu_percent": 30.2
+  },
+  {
+   "variant": "2x",
+   "rep": 0,
+   "load": 2,
+   "before": false,
+   "open": {
+    "offered": 565,
+    "offered_rps": 62.8,
+    "ok": 333,
+    "timeouts": 232,
+    "rejected": 0,
+    "errors": 0,
+    "goodput_rps": 36.9,
+    "within_slo_share": 0.5876,
+    "latency_ms": {
+     "p50": 4847.36,
+     "p95": null,
+     "p99": null
+    },
+    "latency_ms_successful_only": {
+     "p50": 4183.31,
+     "p95": 4931.99,
+     "p99": 4987.7
+    },
+    "queue_ms_p50": 3570.59,
+    "send_lag_ms": {
+     "p99": 2.1,
+     "max": 2.34
+    },
+    "generator_cpu": 0.024,
+    "interactive": {
+     "batches": 21,
+     "mean_batch_size": 12.05,
+     "padding_share": 0.0876,
+     "tokens_per_s": 3517.7,
+     "tokens_per_busy_s": 3591.7,
+     "mean_execution_ms": 419.7
+    },
+    "background": {
+     "batches": 0,
+     "mean_batch_size": null,
+     "padding_share": null,
+     "tokens_per_s": 0.0,
+     "tokens_per_busy_s": null,
+     "mean_execution_ms": null
+    }
+   },
+   "goodput_of_capacity": 1.259,
+   "requests": 766,
+   "expired": 245,
+   "stale": 7,
+   "answered_short": 0.6419,
+   "answered_long": 0.5316,
+   "at_s": 96.5,
+   "host_cpu_percent": 26.7
+  },
+  {
+   "variant": "2x, before",
+   "rep": 0,
+   "load": 2,
+   "before": true,
+   "open": {
+    "offered": 565,
+    "offered_rps": 62.8,
+    "ok": 49,
+    "timeouts": 516,
+    "rejected": 0,
+    "errors": 0,
+    "goodput_rps": 5.4,
+    "within_slo_share": 0.0867,
+    "latency_ms": {
+     "p50": null,
+     "p95": null,
+     "p99": null
+    },
+    "latency_ms_successful_only": {
+     "p50": 4128.57,
+     "p95": 4961.42,
+     "p99": 4997.61
+    },
+    "queue_ms_p50": 3871.31,
+    "send_lag_ms": {
+     "p99": 2.18,
+     "max": 2.63
+    },
+    "generator_cpu": 0.026,
+    "interactive": {
+     "batches": 4,
+     "mean_batch_size": 32.0,
+     "padding_share": 0.2937,
+     "tokens_per_s": 2571.1,
+     "tokens_per_busy_s": 2539.6,
+     "mean_execution_ms": 2278.3
+    },
+    "background": {
+     "batches": 0,
+     "mean_batch_size": null,
+     "padding_share": null,
+     "tokens_per_s": 0.0,
+     "tokens_per_busy_s": null,
+     "mean_execution_ms": null
+    }
+   },
+   "goodput_of_capacity": 0.184,
+   "requests": 766,
+   "expired": 456,
+   "stale": 175,
+   "answered_short": 0.1655,
+   "answered_long": 0.0,
+   "at_s": 120.7,
+   "host_cpu_percent": 26.5
+  },
+  {
+   "variant": "0.5x",
+   "rep": 0,
+   "load": 0.5,
+   "before": false,
+   "open": {
+    "offered": 115,
+    "offered_rps": 12.8,
+    "ok": 115,
+    "timeouts": 0,
+    "rejected": 0,
+    "errors": 0,
+    "goodput_rps": 12.8,
+    "within_slo_share": 1.0,
+    "latency_ms": {
+     "p50": 64.05,
+     "p95": 168.28,
+     "p99": 208.66
+    },
+    "latency_ms_successful_only": {
+     "p50": 64.05,
+     "p95": 168.28,
+     "p99": 208.66
+    },
+    "queue_ms_p50": 10.44,
+    "send_lag_ms": {
+     "p99": 2.65,
+     "max": 2.89
+    },
+    "generator_cpu": 0.007,
+    "interactive": {
+     "batches": 104,
+     "mean_batch_size": 1.11,
+     "padding_share": 0.0083,
+     "tokens_per_s": 1504.8,
+     "tokens_per_busy_s": 3603.5,
+     "mean_execution_ms": 36.5
+    },
+    "background": {
+     "batches": 0,
+     "mean_batch_size": null,
+     "padding_share": null,
+     "tokens_per_s": 0.0,
+     "tokens_per_busy_s": null,
+     "mean_execution_ms": null
+    }
+   },
+   "goodput_of_capacity": 0.437,
+   "requests": 155,
+   "expired": 0,
+   "stale": 0,
+   "answered_short": 1.0,
+   "answered_long": 1.0,
+   "at_s": 139.9,
+   "host_cpu_percent": 23.8
+  },
+  {
+   "variant": "1x",
+   "rep": 0,
+   "load": 1,
+   "before": false,
+   "open": {
+    "offered": 268,
+    "offered_rps": 29.8,
+    "ok": 268,
+    "timeouts": 0,
+    "rejected": 0,
+    "errors": 0,
+    "goodput_rps": 29.8,
+    "within_slo_share": 1.0,
+    "latency_ms": {
+     "p50": 492.88,
+     "p95": 1059.69,
+     "p99": 1265.43
+    },
+    "latency_ms_successful_only": {
+     "p50": 492.88,
+     "p95": 1059.69,
+     "p99": 1265.43
+    },
+    "queue_ms_p50": 257.36,
+    "send_lag_ms": {
+     "p99": 2.05,
+     "max": 2.2
+    },
+    "generator_cpu": 0.012,
+    "interactive": {
+     "batches": 65,
+     "mean_batch_size": 3.98,
+     "padding_share": 0.0783,
+     "tokens_per_s": 3494.5,
+     "tokens_per_busy_s": 3713.3,
+     "mean_execution_ms": 130.3
+    },
+    "background": {
+     "batches": 0,
+     "mean_batch_size": null,
+     "padding_share": null,
+     "tokens_per_s": 0.0,
+     "tokens_per_busy_s": null,
+     "mean_execution_ms": null
+    }
+   },
+   "goodput_of_capacity": 1.017,
+   "requests": 360,
+   "expired": 0,
+   "stale": 0,
+   "answered_short": 1.0,
+   "answered_long": 1.0,
+   "at_s": 159.5,
+   "host_cpu_percent": 27.9
+  },
+  {
+   "variant": "2x, before",
+   "rep": 1,
+   "load": 2,
+   "before": true,
+   "open": {
+    "offered": 520,
+    "offered_rps": 57.8,
+    "ok": 0,
+    "timeouts": 520,
+    "rejected": 0,
+    "errors": 0,
+    "goodput_rps": 0.0,
+    "within_slo_share": 0.0,
+    "latency_ms": {
+     "p50": null,
+     "p95": null,
+     "p99": null
+    },
+    "latency_ms_successful_only": null,
+    "queue_ms_p50": null,
+    "send_lag_ms": {
+     "p99": 2.23,
+     "max": 2.96
+    },
+    "generator_cpu": 0.025,
+    "interactive": {
+     "batches": 4,
+     "mean_batch_size": 32.0,
+     "padding_share": 0.437,
+     "tokens_per_s": 1946.1,
+     "tokens_per_busy_s": 2109.8,
+     "mean_execution_ms": 2075.1
+    },
+    "background": {
+     "batches": 0,
+     "mean_batch_size": null,
+     "padding_share": null,
+     "tokens_per_s": 0.0,
+     "tokens_per_busy_s": null,
+     "mean_execution_ms": null
+    }
+   },
+   "goodput_of_capacity": 0.0,
+   "requests": 746,
+   "expired": 444,
+   "stale": 185,
+   "answered_short": 0.0,
+   "answered_long": 0.0,
+   "at_s": 183.5,
+   "host_cpu_percent": 24.1
+  },
+  {
+   "variant": "4x",
+   "rep": 1,
+   "load": 4,
+   "before": false,
+   "open": {
+    "offered": 1072,
+    "offered_rps": 119.1,
+    "ok": 199,
+    "timeouts": 873,
+    "rejected": 0,
+    "errors": 0,
+    "goodput_rps": 22.1,
+    "within_slo_share": 0.1856,
+    "latency_ms": {
+     "p50": null,
+     "p95": null,
+     "p99": null
+    },
+    "latency_ms_successful_only": {
+     "p50": 4751.44,
+     "p95": 4976.06,
+     "p99": 4995.16
+    },
+    "queue_ms_p50": 3819.84,
+    "send_lag_ms": {
+     "p99": 2.16,
+     "max": 2.45
+    },
+    "generator_cpu": 0.042,
+    "interactive": {
+     "batches": 14,
+     "mean_batch_size": 11.64,
+     "padding_share": 0.0383,
+     "tokens_per_s": 3679.1,
+     "tokens_per_busy_s": 3902.9,
+     "mean_execution_ms": 606.0
+    },
+    "background": {
+     "batches": 0,
+     "mean_batch_size": null,
+     "padding_share": null,
+     "tokens_per_s": 0.0,
+     "tokens_per_busy_s": null,
+     "mean_execution_ms": null
+    }
+   },
+   "goodput_of_capacity": 0.754,
+   "requests": 1529,
+   "expired": 1123,
+   "stale": 1,
+   "answered_short": 0.1041,
+   "answered_long": 0.2678,
+   "at_s": 207.4,
+   "host_cpu_percent": 26.0
+  },
+  {
+   "variant": "2x",
+   "rep": 1,
+   "load": 2,
+   "before": false,
+   "open": {
+    "offered": 520,
+    "offered_rps": 57.8,
+    "ok": 254,
+    "timeouts": 266,
+    "rejected": 0,
+    "errors": 0,
+    "goodput_rps": 28.2,
+    "within_slo_share": 0.4885,
+    "latency_ms": {
+     "p50": null,
+     "p95": null,
+     "p99": null
+    },
+    "latency_ms_successful_only": {
+     "p50": 4512.01,
+     "p95": 4895.45,
+     "p99": 4945.72
+    },
+    "queue_ms_p50": 3563.39,
+    "send_lag_ms": {
+     "p99": 2.23,
+     "max": 12.33
+    },
+    "generator_cpu": 0.027,
+    "interactive": {
+     "batches": 30,
+     "mean_batch_size": 8.7,
+     "padding_share": 0.0657,
+     "tokens_per_s": 3855.9,
+     "tokens_per_busy_s": 3630.6,
+     "mean_execution_ms": 318.6
+    },
+    "background": {
+     "batches": 0,
+     "mean_batch_size": null,
+     "padding_share": null,
+     "tokens_per_s": 0.0,
+     "tokens_per_busy_s": null,
+     "mean_execution_ms": null
+    }
+   },
+   "goodput_of_capacity": 0.962,
+   "requests": 746,
+   "expired": 273,
+   "stale": 3,
+   "answered_short": 0.4762,
+   "answered_long": 0.5,
+   "at_s": 231.2,
+   "host_cpu_percent": 31.5
+  },
+  {
+   "variant": "1x",
+   "rep": 1,
+   "load": 1,
+   "before": false,
+   "open": {
+    "offered": 246,
+    "offered_rps": 27.3,
+    "ok": 246,
+    "timeouts": 0,
+    "rejected": 0,
+    "errors": 0,
+    "goodput_rps": 27.3,
+    "within_slo_share": 1.0,
+    "latency_ms": {
+     "p50": 406.14,
+     "p95": 983.72,
+     "p99": 1211.33
+    },
+    "latency_ms_successful_only": {
+     "p50": 406.14,
+     "p95": 983.72,
+     "p99": 1211.33
+    },
+    "queue_ms_p50": 215.18,
+    "send_lag_ms": {
+     "p99": 2.19,
+     "max": 2.25
+    },
+    "generator_cpu": 0.011,
+    "interactive": {
+     "batches": 77,
+     "mean_batch_size": 3.17,
+     "padding_share": 0.0753,
+     "tokens_per_s": 3294.6,
+     "tokens_per_busy_s": 3626.3,
+     "mean_execution_ms": 106.2
+    },
+    "background": {
+     "batches": 0,
+     "mean_batch_size": null,
+     "padding_share": null,
+     "tokens_per_s": 0.0,
+     "tokens_per_busy_s": null,
+     "mean_execution_ms": null
+    }
+   },
+   "goodput_of_capacity": 0.932,
+   "requests": 365,
+   "expired": 0,
+   "stale": 0,
+   "answered_short": 1.0,
+   "answered_long": 1.0,
+   "at_s": 250.8,
+   "host_cpu_percent": 27.1
+  },
+  {
+   "variant": "4x, before",
+   "rep": 1,
+   "load": 4,
+   "before": true,
+   "open": {
+    "offered": 1072,
+    "offered_rps": 119.1,
+    "ok": 56,
+    "timeouts": 1016,
+    "rejected": 0,
+    "errors": 0,
+    "goodput_rps": 6.1,
+    "within_slo_share": 0.0513,
+    "latency_ms": {
+     "p50": null,
+     "p95": null,
+     "p99": null
+    },
+    "latency_ms_successful_only": {
+     "p50": 4724.95,
+     "p95": 4979.53,
+     "p99": 5000.83
+    },
+    "queue_ms_p50": 4385.05,
+    "send_lag_ms": {
+     "p99": 2.11,
+     "max": 3.33
+    },
+    "generator_cpu": 0.047,
+    "interactive": {
+     "batches": 6,
+     "mean_batch_size": 32.0,
+     "padding_share": 0.3183,
+     "tokens_per_s": 2564.3,
+     "tokens_per_busy_s": 2496.1,
+     "mean_execution_ms": 1541.0
+    },
+    "background": {
+     "batches": 0,
+     "mean_batch_size": null,
+     "padding_share": null,
+     "tokens_per_s": 0.0,
+     "tokens_per_busy_s": null,
+     "mean_execution_ms": null
+    }
+   },
+   "goodput_of_capacity": 0.208,
+   "requests": 1529,
+   "expired": 1130,
+   "stale": 262,
+   "answered_short": 0.1022,
+   "answered_long": 0.0019,
+   "at_s": 276.2,
+   "host_cpu_percent": 31.6
+  },
+  {
+   "variant": "0.5x",
+   "rep": 1,
+   "load": 0.5,
+   "before": false,
+   "open": {
+    "offered": 117,
+    "offered_rps": 13.0,
+    "ok": 117,
+    "timeouts": 0,
+    "rejected": 0,
+    "errors": 0,
+    "goodput_rps": 13.0,
+    "within_slo_share": 1.0,
+    "latency_ms": {
+     "p50": 78.69,
+     "p95": 201.21,
+     "p99": 271.76
+    },
+    "latency_ms_successful_only": {
+     "p50": 78.69,
+     "p95": 201.21,
+     "p99": 271.76
+    },
+    "queue_ms_p50": 10.62,
+    "send_lag_ms": {
+     "p99": 2.15,
+     "max": 2.26
+    },
+    "generator_cpu": 0.008,
+    "interactive": {
+     "batches": 103,
+     "mean_batch_size": 1.15,
+     "padding_share": 0.0152,
+     "tokens_per_s": 1857.2,
+     "tokens_per_busy_s": 3597.7,
+     "mean_execution_ms": 45.1
+    },
+    "background": {
+     "batches": 0,
+     "mean_batch_size": null,
+     "padding_share": null,
+     "tokens_per_s": 0.0,
+     "tokens_per_busy_s": null,
+     "mean_execution_ms": null
+    }
+   },
+   "goodput_of_capacity": 0.444,
+   "requests": 180,
+   "expired": 0,
+   "stale": 0,
+   "answered_short": 1.0,
+   "answered_long": 1.0,
+   "at_s": 295.5,
+   "host_cpu_percent": 30.2
+  }
+ ],
+ "calibration": {
+  "capacity_rps": 29.3
+ },
+ "duration_s": 296.7,
+ "finished": true
+}
