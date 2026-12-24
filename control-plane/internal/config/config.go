@@ -101,7 +101,7 @@ func Default() Config {
 			MaxAttempts: 3, RetryBackoffMS: 500, ReapIntervalMS: 1000, InteractiveTries: 2,
 		},
 		Limits: Limits{
-			MaxBodyBytes: 1 << 20, MaxJobBodyBytes: 256 << 20, MaxInputBytes: 32 << 10,
+			MaxBodyBytes: 1 << 20, MaxJobBodyBytes: 64 << 20, MaxInputBytes: 32 << 10,
 			MaxJobItems: 100000, DefaultTimeoutMS: 5000, MaxTimeoutMS: 60000,
 			Default: Quota{RatePerSecond: 500, Burst: 1000, MaxQueued: 500, MaxActiveItems: 500000},
 		},
@@ -166,6 +166,9 @@ func (c Config) validate() error {
 	check(l.LeaseMS > l.HeartbeatMS && l.HeartbeatMS > 0, "lease_ms must exceed heartbeat_ms")
 	check(l.OfflineAfterMS > l.HeartbeatMS, "offline_after_ms must exceed heartbeat_ms")
 	check(l.MaxAttempts > 0 && l.InteractiveTries > 0 && l.ReapIntervalMS > 0, "attempts and reap interval must be positive")
+	m := c.Limits
+	check(m.MaxBodyBytes > 0 && m.MaxJobBodyBytes > 0 && m.MaxInputBytes > 0 && m.MaxJobItems > 0, "size limits must be positive")
+	check(m.DefaultTimeoutMS > 0 && m.DefaultTimeoutMS <= m.MaxTimeoutMS, "default_timeout_ms must be positive and at most max_timeout_ms")
 	return errors.Join(errs...)
 }
 

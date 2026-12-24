@@ -1,0 +1,60 @@
+# Relay control plane settings. These are the built-in defaults; run with -config <file>.
+# Secrets come from the environment only: RELAY_DATABASE_URL, RELAY_WORKER_TOKEN,
+# RELAY_API_KEYS (client:key,client:key).
+
+listen: ":8080"                    # HTTP listen address
+
+models:                            # models clients may request
+  minilm:
+    kind: embedding                # embedding or classification
+    max_tokens: 256                # longer inputs are truncated by the model
+  sst2:
+    kind: classification
+    max_tokens: 512
+
+batching:
+  max_batch_size: 32               # items per interactive batch
+  max_wait_ms: 10                  # how long to hold a partial batch open
+  max_queue_size: 1000             # waiting interactive items per model
+  background_max_batch_size: 32    # items per background batch
+  background_max_tokens: 4096      # estimated tokens per background batch
+  length_aware: true               # group inputs of similar length to cut padding
+
+scheduler:
+  policy: weighted                 # fifo, priority, weighted or deadline
+  cost_unit: tokens                # what weighted shares out: tokens or batches
+  interactive_weight: 3
+  background_weight: 1
+  reserved_workers: 0              # workers kept free of background work
+  deadline_margin_ms: 50           # slack for the deadline policy
+
+leases:
+  lease_ms: 10000                  # batch lease, renewed by heartbeats
+  max_batch_ms: 60000              # renewals stop after this long
+  heartbeat_ms: 2000               # worker heartbeat interval
+  offline_after_ms: 6000           # silence before a worker is dropped
+  max_attempts: 3                  # dispatches per background item
+  retry_backoff_ms: 500            # doubles per attempt
+  reap_interval_ms: 1000           # how often expired leases are collected
+  interactive_tries: 2             # dispatches per interactive item
+
+limits:
+  max_body_bytes: 1048576          # request body, except job submission
+  max_job_body_bytes: 67108864    # job submission body
+  max_input_bytes: 32768           # one input
+  max_job_items: 100000            # inputs per job
+  default_timeout_ms: 5000         # inference timeout when none is given
+  max_timeout_ms: 60000
+  default:                         # per-client quota; 0 means unlimited
+    rate_per_second: 500
+    burst: 1000
+    max_queued: 500                # interactive items waiting
+    max_active_items: 500000       # unfinished background items
+
+# Per-client overrides replace the whole default quota.
+clients: {}
+#  batch-team:
+#    rate_per_second: 50
+#    burst: 100
+#    max_queued: 100
+#    max_active_items: 1000000
