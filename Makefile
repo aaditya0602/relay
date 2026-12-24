@@ -11,7 +11,7 @@ KEDA_VERSION ?= 2.21.2
 METRICS_SERVER_VERSION ?= 0.9.2
 OVERLAY = $(if $(filter base,$(SCALING)),deployments/kubernetes/base,deployments/kubernetes/overlays/$(SCALING))
 
-.PHONY: up down test lint kind-up kind-down
+.PHONY: up down test integration lint kind-up kind-down
 
 up:
 	OTEL_EXPORTER_OTLP_ENDPOINT=http://jaeger:4318 $(COMPOSE) --profile monitoring up -d --build --scale worker=$(WORKERS)
@@ -23,6 +23,11 @@ down:
 test:
 	cd control-plane && go test ./...
 	$(PYTHON) -m pytest worker tests/correctness
+
+# Against the running stack, using the keys in .env.
+integration:
+	set -a; . ./.env; set +a; \
+	RELAY_URL=http://127.0.0.1:$${RELAY_PORT:-8080} $(PYTHON) -m pytest tests/integration
 
 lint:
 	cd control-plane && test -z "$$(gofmt -l .)" && go vet ./...

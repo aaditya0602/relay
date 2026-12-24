@@ -90,10 +90,26 @@ jobs:
           promtool check config monitoring/prometheus.yml
           promtool check config --syntax-only deployments/kubernetes/base/prometheus.yml
 
-  images:
+  stack:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
-      - run: docker build -t relay-control-plane:dev control-plane
-      - run: docker build -t relay-worker:dev worker
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - run: pip install httpx==0.29.0 numpy==2.4.6 pytest==9.2.0
+      - name: Build and start the stack
+        run: |
+          {
+            echo "RELAY_API_KEYS=dev:$(openssl rand -hex 16),other:$(openssl rand -hex 16)"
+            echo "RELAY_WORKER_TOKEN=$(openssl rand -hex 16)"
+            echo "POSTGRES_PASSWORD=$(openssl rand -hex 16)"
+          } > .env
+          docker compose up -d --build --wait --wait-timeout 180 --scale worker=2
+      - name: Integration tests
+        run: |
+          set -a; . ./.env; set +a
+          RELAY_URL=http://127.0.0.1:8080 pytest tests/integration
+      - if: failure()
+        run: docker compose logs --tail 200
