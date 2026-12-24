@@ -27,7 +27,7 @@ scheduler:
   interactive_weight: 3
   background_weight: 1
   reserved_workers: 0              # workers kept free of background work
-  deadline_margin_ms: 50           # slack for the deadline policy
+  deadline_margin_ms: 50           # time kept in reserve before a deadline
 
 leases:
   lease_ms: 10000                  # batch lease, renewed by heartbeats
