@@ -1,0 +1,58 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app.kubernetes.io/name: relay-worker }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: relay-worker }
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      # SIGTERM drains the batch in hand; allow as long as a batch may run (max_batch_ms).
+      terminationGracePeriodSeconds: 70
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: worker
+          image: relay-worker:dev
+          imagePullPolicy: IfNotPresent
+          env:
+            - { name: RELAY_URL, value: "http://control-plane:8080" }
+            - name: RELAY_WORKER_TOKEN
+              valueFrom: { secretKeyRef: { name: relay-secrets, key: RELAY_WORKER_TOKEN } }
+            - { name: RELAY_MODELS, value: "minilm,sst2" }
+            - { name: RELAY_THREADS, value: "1" }
+            - { name: RELAY_METRICS_PORT, value: "9100" }
+          ports: [{ name: metrics, containerPort: 9100 }]
+          # Loading the models takes a while on one core.
+          startupProbe:
+            httpGet: { path: /readyz, port: metrics }
+            periodSeconds: 3
+            failureThreshold: 60
+          livenessProbe:
+            httpGet: { path: /healthz, port: metrics }
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 6
+          readinessProbe:
+            httpGet: { path: /readyz, port: metrics }
+            periodSeconds: 5
+            timeoutSeconds: 3
+          resources:
+            requests: { cpu: 500m, memory: 768Mi }
+            limits: { cpu: "1", memory: 1280Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - { name: tmp, emptyDir: {} }

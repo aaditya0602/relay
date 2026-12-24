@@ -1,0 +1,38 @@
+groups:
+  - name: relay
+    rules:
+      - alert: InteractiveLatencyHigh
+        # Timeouts are included, otherwise overload would make latency look better.
+        expr: histogram_quantile(0.95, sum by (le, model) (rate(relay_inference_latency_seconds_bucket{outcome=~"ok|timeout"}[5m]))) > 0.5
+        for: 2m
+        labels: { severity: warning }
+        annotations:
+          summary: "Interactive P95 latency of {{ $labels.model }} is above 500 ms"
+
+      - alert: QueueGrowing
+        expr: |
+          sum by (model, class) (relay_queue_depth) > 100
+          and sum by (model, class) (deriv(relay_queue_depth[5m])) > 0
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "The {{ $labels.class }} queue of {{ $labels.model }} keeps growing"
+
+      - alert: NoAvailableWorkers
+        # absent() also covers a control plane that is not being scraped.
+        expr: |
+          sum(relay_workers{status=~"available|running"}) == 0
+          or absent(relay_workers{status=~"available|running"})
+        for: 30s
+        labels: { severity: critical }
+        annotations:
+          summary: "No worker can take work"
+
+      - alert: ItemsFailing
+        expr: |
+          sum by (model, class) (rate(relay_items_total{outcome="failed"}[5m]))
+            / sum by (model, class) (rate(relay_items_total[5m])) > 0.05
+        for: 2m
+        labels: { severity: warning }
+        annotations:
+          summary: "More than 5% of {{ $labels.class }} items of {{ $labels.model }} are failing"

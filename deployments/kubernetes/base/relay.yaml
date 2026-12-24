@@ -1,0 +1,27 @@
+# Control plane settings. Secrets and the database URL come from the environment.
+listen: ":8080"
+models:
+  minilm: { kind: embedding, max_tokens: 256 }
+  sst2: { kind: classification, max_tokens: 512 }
+batching:
+  max_batch_size: 32
+  max_wait_ms: 10
+  max_queue_size: 1000
+  background_max_batch_size: 32
+  background_max_tokens: 4096
+  length_aware: true
+scheduler:
+  policy: weighted
+  cost_unit: tokens
+  interactive_weight: 3
+  background_weight: 1
+  deadline_margin_ms: 50
+leases:
+  lease_ms: 10000
+  max_batch_ms: 60000
+  heartbeat_ms: 2000
+  offline_after_ms: 6000
+  max_attempts: 3
+  retry_backoff_ms: 500
+  reap_interval_ms: 1000
+  interactive_tries: 2

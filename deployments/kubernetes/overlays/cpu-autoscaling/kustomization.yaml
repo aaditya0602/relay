@@ -1,0 +1,7 @@
+# Needs metrics-server. Do not combine with queue-autoscaling: two autoscalers would fight.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: relay
+resources:
+  - ../../base
+  - hpa.yaml

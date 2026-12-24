@@ -1,0 +1,126 @@
+name: relay
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: 10m, max-file: "3" }
+
+x-hardening: &hardening
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: unless-stopped
+  logging: *logging
+
+services:
+  postgres:
+    image: postgres:17.6
+    environment:
+      POSTGRES_USER: relay
+      POSTGRES_DB: relay
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    ports: ["127.0.0.1:${POSTGRES_PORT:-55433}:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      # -h forces TCP, so the temporary server used during initdb does not count.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "relay", "-d", "relay"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    mem_limit: 512m
+    restart: unless-stopped
+    logging: *logging
+
+  control-plane:
+    <<: *hardening
+    build: ./control-plane
+    image: relay-control-plane:dev
+    environment:
+      # The password goes into a URL: stick to letters, digits, "-" and "_".
+      RELAY_DATABASE_URL: postgres://relay:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@postgres:5432/relay?sslmode=disable
+      RELAY_WORKER_TOKEN: ${RELAY_WORKER_TOKEN:?set RELAY_WORKER_TOKEN in .env}
+      RELAY_API_KEYS: ${RELAY_API_KEYS:?set RELAY_API_KEYS in .env}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+    ports: ["127.0.0.1:${RELAY_PORT:-8080}:8080"]
+    depends_on:
+      postgres: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "/relay", "-healthcheck"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    read_only: true
+    mem_limit: 512m
+    stop_grace_period: 30s
+
+  worker:
+    <<: *hardening
+    build: ./worker
+    image: relay-worker:dev
+    environment:
+      RELAY_URL: http://control-plane:8080
+      RELAY_WORKER_TOKEN: ${RELAY_WORKER_TOKEN:?set RELAY_WORKER_TOKEN in .env}
+      RELAY_MODELS: ${RELAY_MODELS:-minilm,sst2}
+      RELAY_THREADS: "1"
+      RELAY_METRICS_PORT: "9100"
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+    depends_on:
+      control-plane: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9100/readyz', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      start_period: 60s
+      retries: 5
+    # One core per replica keeps scaling measurements comparable.
+    cpus: 1.0
+    mem_limit: 1280m
+    # Long enough to finish the batch in hand (max_batch_ms).
+    stop_grace_period: 60s
+
+  prometheus:
+    <<: *hardening
+    profiles: [monitoring]
+    image: prom/prometheus:v2.55.1
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=2d
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - promdata:/prometheus
+    ports: ["127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"]
+    mem_limit: 384m
+
+  grafana:
+    <<: *hardening
+    profiles: [monitoring]
+    image: grafana/grafana:13.4.1
+    environment:
+      # Read-only anonymous access and no admin account, so there is no default password.
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_AUTH_BASIC_ENABLED: "false"
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+      GF_SECURITY_DISABLE_INITIAL_ADMIN_CREATION: "true"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/relay.json
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports: ["127.0.0.1:${GRAFANA_PORT:-3000}:3000"]
+    mem_limit: 384m
+
+  jaeger:
+    <<: *hardening
+    profiles: [monitoring]
+    image: jaegertracing/jaeger:2.23.0
+    ports:
+      - "127.0.0.1:${JAEGER_PORT:-16686}:16686"
+      - "127.0.0.1:${OTLP_PORT:-4318}:4318"
+    # Traces are kept in memory, so this is what bounds them.
+    mem_limit: 768m
+
+volumes:
+  pgdata:
+  promdata:

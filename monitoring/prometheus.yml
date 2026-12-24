@@ -1,0 +1,18 @@
+global:
+  scrape_interval: 5s
+  evaluation_interval: 5s
+
+rule_files:
+  - alerts.yml
+
+scrape_configs:
+  - job_name: relay-control-plane
+    static_configs:
+      - targets: ["control-plane:8080"]
+  # Compose DNS returns one A record per replica, so scaled workers are all found.
+  - job_name: relay-worker
+    dns_sd_configs:
+      - names: [worker]
+        type: A
+        port: 9100
+        refresh_interval: 5s

@@ -1,0 +1,99 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17.6
+        env:
+          POSTGRES_USER: relay
+          POSTGRES_DB: relay
+          POSTGRES_PASSWORD: ci-only
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U relay"
+          --health-interval 3s --health-retries 20
+    env:
+      RELAY_TEST_DATABASE_URL: postgres://relay:ci-only@127.0.0.1:5432/relay?sslmode=disable
+    defaults:
+      run:
+        working-directory: control-plane
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: control-plane/go.mod
+          cache-dependency-path: control-plane/go.sum
+      - run: test -z "$(gofmt -l .)" || { gofmt -d .; exit 1; }
+      - run: go vet ./...
+      - run: go build ./...
+      - run: go test -race ./...
+
+  python:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: worker/requirements*.txt
+      # The CPU index first, or pip picks the CUDA build.
+      - run: pip install --index-url https://download.pytorch.org/whl/cpu torch==2.16.0
+      - run: pip install -r worker/requirements-dev.txt
+      # Model revisions are pinned in models.py, so its hash identifies the downloads.
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/huggingface
+          key: hf-${{ hashFiles('worker/models.py') }}
+      - run: python worker/models.py
+      - run: ruff check --config worker/ruff.toml worker tests
+      - run: pytest worker tests/correctness
+
+  config:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Compose file
+        env:
+          POSTGRES_PASSWORD: ci-only
+          RELAY_WORKER_TOKEN: ci-only
+          RELAY_API_KEYS: ci:ci-only
+        run: docker compose --profile monitoring config --quiet
+      - name: Kustomize builds
+        run: |
+          for dir in base overlays/cpu-autoscaling overlays/queue-autoscaling; do
+            kubectl kustomize "deployments/kubernetes/$dir" > /dev/null
+          done
+      # Checking the config also checks the alert rules it loads.
+      - name: Prometheus config and rules
+        run: |
+          promtool() {
+            docker run --rm -v "$PWD:/w:ro" -w /w --entrypoint promtool prom/prometheus:v2.55.1 "$@"
+          }
+          promtool check config monitoring/prometheus.yml
+          promtool check config --syntax-only deployments/kubernetes/base/prometheus.yml
+
+  images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: docker build -t relay-control-plane:dev control-plane
+      - run: docker build -t relay-worker:dev worker

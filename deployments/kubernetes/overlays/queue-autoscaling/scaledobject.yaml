@@ -1,0 +1,35 @@
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: worker
+spec:
+  scaleTargetRef: { name: worker }
+  minReplicaCount: 1
+  maxReplicaCount: 4
+  pollingInterval: 5
+  # Only matters for scaling to zero; scale-down pacing is set in behavior below.
+  cooldownPeriod: 120
+  advanced:
+    horizontalPodAutoscalerConfig:
+      behavior:
+        scaleUp:
+          stabilizationWindowSeconds: 0
+          policies: [{ type: Pods, value: 2, periodSeconds: 15 }]
+        scaleDown:
+          stabilizationWindowSeconds: 180
+          policies: [{ type: Pods, value: 1, periodSeconds: 60 }]
+  triggers:
+    # Waiting items per worker: AverageValue divides the total by the replica count.
+    - type: prometheus
+      metricType: AverageValue
+      metadata:
+        serverAddress: http://prometheus.relay.svc:9090
+        query: sum(relay_queue_depth) or vector(0)
+        threshold: "64"
+    # Latency signal: scale when interactive items wait longer than 100 ms.
+    - type: prometheus
+      metricType: Value
+      metadata:
+        serverAddress: http://prometheus.relay.svc:9090
+        query: max(relay_oldest_wait_seconds{class="interactive"}) or vector(0)
+        threshold: "0.1"
