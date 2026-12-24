@@ -1,0 +1,11 @@
+.env
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.venv/
+*.exe
+*.test
+*.out
+/control-plane/relay
+/data/
+/benchmarks/data/
