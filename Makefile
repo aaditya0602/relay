@@ -31,7 +31,7 @@ integration:
 
 lint:
 	cd control-plane && test -z "$$(gofmt -l .)" && go vet ./...
-	$(PYTHON) -m ruff check --config worker/ruff.toml worker tests
+	$(PYTHON) -m ruff check worker tests
 
 kind-up:
 	test -f .env
