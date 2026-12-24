@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"slices"
 	"sync"
 	"time"
@@ -29,6 +30,12 @@ const (
 	maxErrorPause = 10 * time.Second
 	// A stuck store call must not keep a worker away from interactive work.
 	storeClaimTimeout = 2 * time.Second
+	// A worker for which every waiting item looks hopeless still runs one of them
+	// now and then, or a wrong estimate would never be corrected. The pause since its
+	// last batch is this many times the predicted time, within the two bounds.
+	probePause    = 4
+	minProbePause = time.Second
+	maxProbePause = 10 * time.Second
 )
 
 var _ core.Scheduler = (*Scheduler)(nil)
@@ -53,11 +60,12 @@ type queue struct {
 	model    string
 	items    []*entry // interactive items waiting, oldest first
 	accounts [2]account
-	exec     [2]time.Duration // running estimate of batch execution time
+	fits     map[string]*fit // execution time of both classes, by worker id
+	pooled   fit             // over all workers, for one without a history
 
-	bgCost   float64   // cost of the latest background batch, charged until the next one is known
-	bgPaused time.Time // no background claims before this instant
-	bgErrors int       // consecutive failed background claims
+	bgRows, bgLongest int       // the latest background batch, a guess at the next one
+	bgPaused          time.Time // no background claims before this instant
+	bgErrors          int       // consecutive failed background claims
 }
 
 // lease is a batch held by a worker.
@@ -67,6 +75,7 @@ type lease struct {
 	class        core.Class
 	entries      []*entry // interactive only
 	size         int
+	tokens       int  // rows times longest row, estimated
 	fetching     bool // background batch whose items are still being claimed
 	claimed      time.Time
 	until        time.Time
@@ -136,7 +145,7 @@ func New(cfg config.Config, store core.BackgroundStore, liveWorkers func(model s
 		closed: map[string]closedBatch{},
 	}
 	for name := range cfg.Models {
-		s.queues[name] = &queue{model: name, bgCost: s.cost(1, cfg.Batching.BackgroundMaxTokens)}
+		s.queues[name] = &queue{model: name, fits: map[string]*fit{}, bgRows: 1, bgLongest: cfg.Batching.BackgroundMaxTokens}
 	}
 	return s
 }
@@ -472,8 +481,9 @@ func (s *Scheduler) start(l *lease, items []core.Item, now time.Time) *core.Batc
 	l.size = len(items)
 	if l.class == core.Background {
 		l.q.bgErrors = 0
-		l.q.bgCost = s.cost(len(items), longest)
-		s.recharge(l, l.q.bgCost)
+		l.q.bgRows, l.q.bgLongest = len(items), longest
+		s.recharge(l, s.cost(len(items), longest))
+		l.tokens = len(items) * longest
 	}
 	model, class := l.q.model, l.class.String()
 	s.m.Batches.WithLabelValues(model, class).Inc()
@@ -498,7 +508,7 @@ func (s *Scheduler) dispatch(now time.Time) {
 		return
 	}
 	s.waiters = slices.DeleteFunc(s.waiters, func(w *waiter) bool {
-		flows := s.flows(w.models, now)
+		flows := s.flows(w.workerID, w.models, now)
 		i := choose(s.cfg.Scheduler.Policy, now, s.margin, flows)
 		if i < 0 {
 			for _, f := range flows {
@@ -514,26 +524,18 @@ func (s *Scheduler) dispatch(now time.Time) {
 }
 
 // flows lists what a worker serving models could run.
-func (s *Scheduler) flows(models []string, now time.Time) []flow {
+func (s *Scheduler) flows(workerID string, models []string, now time.Time) []flow {
 	var out []flow
 	for _, name := range models {
 		q := s.queues[name]
 		if q == nil {
 			continue
 		}
-		s.expire(q, now)
-		if len(q.items) > 0 {
-			f := flow{q: q, class: core.Interactive, exec: q.exec[core.Interactive]}
-			for _, e := range q.items {
-				f.head = earliest(f.head, e.item.Arrived)
-				f.urgent = earliest(f.urgent, e.item.Deadline)
-			}
-			f.readyAt = readyAt(f.head, f.urgent, s.maxWait, f.exec, s.margin)
-			f.ready = len(q.items) >= s.cfg.Batching.MaxBatchSize || !now.Before(f.readyAt)
+		if f, ok := s.interactiveFlow(q, workerID, now); ok {
 			out = append(out, f)
 		}
 		if backlog := s.store.Backlog(name); s.mayRunBackground(q, backlog.Pending, now) {
-			out = append(out, flow{q: q, class: core.Background, exec: q.exec[core.Background],
+			out = append(out, flow{q: q, class: core.Background, exec: q.estimate(workerID).cautious(q.bgRows * q.bgLongest),
 				head: backlog.HeadArrived, ready: true})
 		}
 	}
@@ -547,6 +549,70 @@ func (s *Scheduler) flows(models []string, now time.Time) []flow {
 		out[i].tag = a.finish
 	}
 	return out
+}
+
+// interactiveFlow describes the waiting interactive items as seen by one worker.
+// It reports false if there is nothing this worker could finish in time.
+func (s *Scheduler) interactiveFlow(q *queue, workerID string, now time.Time) (flow, bool) {
+	l := s.limits(q, workerID, now)
+	possible := false
+	var probe *entry // the item closest to making it
+	closest, quickest := 0.0, math.Inf(1)
+	for _, e := range q.items {
+		if b, _ := l.budget(e); b >= 0 {
+			possible = true
+			break
+		}
+		alone := l.estimate.seconds(e.item.EstTokens)
+		quickest = min(quickest, alone)
+		if spare := l.slack(e) - alone; l.slack(e) > 0 && (probe == nil || spare > closest) {
+			probe, closest = e, spare
+		}
+	}
+	if !possible && probe != nil {
+		due := now
+		if f := q.fits[workerID]; f != nil {
+			pause := time.Duration(probePause * quickest * float64(time.Second))
+			due = f.updated.Add(min(max(pause, minProbePause), maxProbePause))
+		}
+		if !now.Before(due) {
+			return flow{q: q, class: core.Interactive, head: probe.item.Arrived, urgent: probe.item.Deadline,
+				ready: true, readyAt: now, probe: probe}, true
+		}
+		s.wakeAt(due)
+	}
+	s.expire(q, now)
+	if !possible || len(q.items) == 0 {
+		return flow{}, false
+	}
+	f := flow{q: q, class: core.Interactive}
+	longest := 0
+	for _, e := range q.items {
+		f.head = earliest(f.head, e.item.Arrived)
+		f.urgent = earliest(f.urgent, e.item.Deadline)
+		longest = max(longest, e.item.EstTokens)
+	}
+	full := l.fullRows(longest)
+	rows := min(len(q.items), full)
+	f.exec = l.estimate.cautious(rows * longest)
+	f.readyAt = readyAt(f.head, f.urgent, s.maxWait, f.exec, s.margin)
+	f.ready = rows == full || !now.Before(f.readyAt)
+	return f, true
+}
+
+func (s *Scheduler) limits(q *queue, workerID string, now time.Time) limits {
+	return limits{
+		rows: s.cfg.Batching.MaxBatchSize, tokens: s.cfg.Batching.MaxBatchTokens,
+		workers: max(1, s.liveWorkers(q.model)), estimate: q.estimate(workerID), margin: s.margin, now: now,
+	}
+}
+
+// estimate is the worker's own, or the average over all workers for a new one.
+func (q *queue) estimate(workerID string) estimate {
+	if f := q.fits[workerID]; f != nil {
+		return f.estimate()
+	}
+	return q.pooled.estimate()
 }
 
 func (s *Scheduler) mayRunBackground(q *queue, pending int, now time.Time) bool {
@@ -581,17 +647,19 @@ func (s *Scheduler) grant(workerID string, flows []flow, i int, now time.Time) *
 		id: "b-" + rand.Text(), workerID: workerID, q: q, class: class,
 		claimed: now, until: now.Add(s.leaseFor), span: noSpan,
 	}
-	cost := q.bgCost
+	cost := s.cost(q.bgRows, q.bgLongest)
 	if class == core.Background {
 		l.fetching = true
 	} else {
 		if s.cfg.Scheduler.Policy == "deadline" {
 			slices.SortStableFunc(q.items, func(a, b *entry) int { return a.item.Deadline.Compare(b.item.Deadline) })
 		}
-		// Too late for the batch after this one: it would wait for one
-		// execution and then need another.
-		urgentBefore := now.Add(2*q.exec[class] + s.margin)
-		l.entries, q.items = form(q.items, s.cfg.Batching.MaxBatchSize, s.cfg.Batching.LengthAware, urgentBefore)
+		if p := flows[i].probe; p != nil {
+			l.entries = []*entry{p}
+			q.items = slices.DeleteFunc(q.items, func(e *entry) bool { return e == p })
+		} else {
+			l.entries, q.items = form(q.items, s.limits(q, workerID, now), s.cfg.Batching.LengthAware)
+		}
 		longest := 0
 		for _, e := range l.entries {
 			s.unqueue(e)
@@ -599,6 +667,7 @@ func (s *Scheduler) grant(workerID string, flows []flow, i int, now time.Time) *
 			longest = max(longest, e.item.EstTokens)
 		}
 		cost = s.cost(len(l.entries), longest)
+		l.tokens = len(l.entries) * longest
 	}
 	s.leases[l.id] = l
 	s.wakeAt(l.until)
@@ -765,6 +834,9 @@ func (s *Scheduler) ReleaseWorker(ctx context.Context, workerID string) {
 		close(w.grant)
 		return true
 	})
+	for _, q := range s.queues {
+		delete(q.fits, workerID)
+	}
 	for _, l := range s.leases {
 		if l.workerID == workerID {
 			s.drop(l, now, "worker_lost", "the worker went away")
@@ -831,12 +903,12 @@ func (s *Scheduler) measure(l *lease, r core.BatchReport, now time.Time) {
 		s.recharge(l, float64(r.PaddedTokens))
 	}
 	// Claim to completion includes the round trip, which deadlines pay for too.
-	est, took := &l.q.exec[l.class], now.Sub(l.claimed)
-	if *est == 0 {
-		*est = took
-	} else {
-		*est += (took - *est) / 5
+	took := now.Sub(l.claimed)
+	if l.q.fits[l.workerID] == nil {
+		l.q.fits[l.workerID] = &fit{}
 	}
+	l.q.fits[l.workerID].add(l.tokens, took, now)
+	l.q.pooled.add(l.tokens, took, now)
 	model, class := l.q.model, l.class.String()
 	s.m.Execution.WithLabelValues(model, class).Observe(r.TotalMS / 1000)
 	s.m.Tokens.WithLabelValues(model, class, "actual").Add(float64(r.ActualTokens))
@@ -890,10 +962,16 @@ func (s *Scheduler) unqueue(e *entry) {
 	}
 }
 
-// expire drops waiting items whose deadline has passed.
+// expire drops waiting items that are past their deadline, or would be by the
+// time the fastest worker had run them alone.
 func (s *Scheduler) expire(q *queue, now time.Time) {
+	estimates := []estimate{q.pooled.estimate()}
+	for _, f := range q.fits {
+		estimates = append(estimates, f.estimate())
+	}
 	q.items = slices.DeleteFunc(q.items, func(e *entry) bool {
-		if now.Before(e.item.Deadline) {
+		slack := e.item.Deadline.Sub(now).Seconds()
+		if slack > 0 && slices.ContainsFunc(estimates, func(est estimate) bool { return est.seconds(e.item.EstTokens) <= slack }) {
 			return false
 		}
 		s.unqueue(e)

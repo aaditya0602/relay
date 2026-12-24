@@ -32,6 +32,7 @@ type Model struct {
 
 type Batching struct {
 	MaxBatchSize           int  `yaml:"max_batch_size"`
+	MaxBatchTokens         int  `yaml:"max_batch_tokens"` // rows * longest row of an interactive batch, 0 = no cap
 	MaxWaitMS              int  `yaml:"max_wait_ms"`
 	MaxQueueSize           int  `yaml:"max_queue_size"` // interactive items per model
 	BackgroundMaxBatchSize int  `yaml:"background_max_batch_size"`
@@ -89,7 +90,7 @@ func Default() Config {
 			"sst2":   {Kind: "classification", MaxTokens: 512},
 		},
 		Batching: Batching{
-			MaxBatchSize: 32, MaxWaitMS: 10, MaxQueueSize: 1000,
+			MaxBatchSize: 32, MaxBatchTokens: 4096, MaxWaitMS: 10, MaxQueueSize: 1000,
 			BackgroundMaxBatchSize: 32, BackgroundMaxTokens: 4096, LengthAware: true,
 		},
 		Scheduler: Scheduler{
@@ -155,6 +156,7 @@ func (c Config) validate() error {
 	}
 	b, s, l := c.Batching, c.Scheduler, c.Leases
 	check(b.MaxBatchSize > 0 && b.BackgroundMaxBatchSize > 0 && b.BackgroundMaxTokens > 0, "batch limits must be positive")
+	check(b.MaxBatchTokens >= 0, "max_batch_tokens must not be negative")
 	check(b.MaxQueueSize > 0 && b.MaxWaitMS >= 0, "max_queue_size must be positive and max_wait_ms not negative")
 	switch s.Policy {
 	case "fifo", "priority", "weighted", "deadline":

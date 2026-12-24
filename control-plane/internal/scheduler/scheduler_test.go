@@ -62,12 +62,14 @@ func TestReadiness(t *testing.T) {
 		waited(e, 7*ms, func() { e.claim("w") })
 	})
 	bubble(t, "deadline shortens the wait", nil, func(t *testing.T, e *env) {
-		e.submitN(4)
+		e.submitN(1)
 		b := e.claim("w")
 		time.Sleep(100 * ms) // becomes the execution estimate
 		e.complete(report(b))
-		// 100 ms to run and a margin of 50 leave 4 ms.
-		e.submit(model, 10, 154*ms)
+		if got := e.predict(10); got < 100*ms || got > 150*ms {
+			t.Fatalf("predicted %v", got)
+		}
+		e.submit(model, 10, e.predict(10)+50*ms+4*ms) // 50 is the margin
 		waited(e, 4*ms, func() { e.claim("w") })
 	})
 	bubble(t, "background needs no company", nil, func(t *testing.T, e *env) {
@@ -180,6 +182,116 @@ func TestPolicyOrder(t *testing.T) {
 	})
 }
 
+// predict is the time worker w is expected to need for a batch, with an
+// allowance for the usual error.
+func (e *env) predict(tokens int) time.Duration {
+	return e.s.queues[model].estimate("w").cautious(tokens)
+}
+
+// teach gives a worker a history of needing perToken seconds per token.
+func (e *env) teach(worker string, perToken float64) {
+	q := e.s.queues[model]
+	q.fits[worker] = &fit{}
+	for _, f := range []*fit{q.fits[worker], &q.pooled} {
+		learn(f, 20, func(i int) int { return []int{10, 40, 100, 400}[i%4] }, func(n int) float64 { return perToken * float64(n) })
+		f.updated = time.Now()
+	}
+}
+
+func TestHopelessItems(t *testing.T) {
+	bubble(t, "answered at once", nil, func(t *testing.T, e *env) {
+		e.teach("w", 0.01)
+		_, hopeless := e.submit(model, 100, 900*ms) // needs 1 s
+		id, _ := e.submit(model, 100, 1500*ms)
+		e.wantIDs(e.claim("w"), id)
+		if o := e.outcome(hopeless); o.Err != core.ErrDeadline {
+			t.Errorf("outcome %+v", o)
+		}
+		if n := testutil.ToFloat64(e.m.Expired.WithLabelValues(model)); n != 1 {
+			t.Errorf("relay_expired_total is %v", n)
+		}
+	})
+	bubble(t, "left to a faster worker", nil, func(t *testing.T, e *env) {
+		e.teach("slow", 0.01)
+		e.teach("fast", 0.001)
+		var slow, fast *core.Batch
+		var wg sync.WaitGroup
+		wg.Go(func() { slow = e.poll(500*ms, "slow") })
+		synctest.Wait()
+		wg.Go(func() { fast = e.poll(500*ms, "fast") })
+		synctest.Wait()
+		e.submit(model, 100, 700*ms)
+		wg.Wait()
+		if slow != nil || fast == nil {
+			t.Errorf("slow worker got %v, fast worker got %v", slow, fast)
+		}
+	})
+	bubble(t, "a wrong estimate is tested and corrected", nil, func(t *testing.T, e *env) {
+		e.teach("w", 10) // ten thousand times too much
+		served := 0
+		var wg sync.WaitGroup
+		wg.Go(func() {
+			for began := time.Now(); time.Since(began) < 30*time.Second; {
+				if b := e.poll(time.Second, "w"); b != nil {
+					time.Sleep(20 * ms)
+					e.complete(report(b))
+					served += len(b.Items)
+				}
+			}
+		})
+		for range 300 {
+			e.submit(model, 20, time.Second)
+			time.Sleep(100 * ms)
+		}
+		wg.Wait()
+		// The first attempt comes after the longest pause, 10 s.
+		if served < 150 {
+			t.Errorf("%d of 300 served", served)
+		}
+	})
+	bubble(t, "tests are rare while the estimate holds", nil, func(t *testing.T, e *env) {
+		e.teach("w", 0.01)
+		busy, began := time.Duration(0), time.Now()
+		var wg sync.WaitGroup
+		wg.Go(func() {
+			for time.Since(began) < 60*time.Second {
+				if b := e.poll(time.Second, "w"); b != nil {
+					time.Sleep(time.Second)
+					busy += time.Second
+					e.complete(report(b))
+				}
+			}
+		})
+		for range 600 {
+			e.submit(model, 100, 500*ms)
+			time.Sleep(100 * ms)
+		}
+		wg.Wait()
+		if share := busy.Seconds() / time.Since(began).Seconds(); share < 0.05 || share > 0.25 {
+			t.Errorf("%.2f of the time went to hopeless items", share)
+		}
+	})
+	bubble(t, "history goes with the worker", nil, func(t *testing.T, e *env) {
+		e.teach("w", 0.01)
+		e.s.ReleaseWorker(t.Context(), "w")
+		if len(e.s.queues[model].fits) != 0 {
+			t.Error("history kept")
+		}
+	})
+}
+
+func TestMaxBatchTokens(t *testing.T) {
+	bubble(t, "", func(c *config.Config) { c.Batching.MaxBatchTokens = 100 }, func(t *testing.T, e *env) {
+		for range 3 {
+			e.submit(model, 50, time.Minute)
+		}
+		began := time.Now()
+		if b := e.claim("w"); len(b.Items) != 2 || time.Since(began) != 0 {
+			t.Errorf("batch of %d after %v", len(b.Items), time.Since(began))
+		}
+	})
+}
+
 func TestDeadlineSlack(t *testing.T) {
 	bubble(t, "", policy("deadline"), func(t *testing.T, e *env) {
 		e.store.addJob(model, 4, 10)
@@ -189,7 +301,8 @@ func TestDeadlineSlack(t *testing.T) {
 
 		e.store.addJob(model, 8, 10)
 		synctest.Wait()
-		_, ch := e.submit(model, 10, 251*ms) // slack covers 200 + 50
+		enough := e.predict(4*10) + 50*ms + e.predict(10)
+		_, ch := e.submit(model, 10, enough+ms)
 		if b := e.claim("w"); b.Class != core.Background {
 			t.Fatal("background was held back although there was slack")
 		} else {
@@ -200,11 +313,13 @@ func TestDeadlineSlack(t *testing.T) {
 		if b.Class != core.Interactive {
 			t.Fatal("interactive did not go next")
 		}
+		time.Sleep(50 * ms)
 		e.complete(report(b))
 		if o := e.outcome(ch); o.Err != nil {
 			t.Fatal(o.Err)
 		}
-		e.submit(model, 10, 249*ms)
+		enough = e.predict(4*10) + 50*ms + e.predict(10)
+		e.submit(model, 10, enough-ms)
 		if b := e.claim("w"); b.Class != core.Interactive {
 			t.Error("background started without enough slack")
 		}

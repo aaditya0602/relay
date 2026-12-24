@@ -2,7 +2,8 @@
 
 The scheduler decides what each worker runs next. It lives in
 `control-plane/internal/scheduler`: `policy.go` holds the decisions as functions of their
-arguments, `scheduler.go` the queues, leases and wake-ups around them.
+arguments, `estimate.go` the prediction of execution times, `scheduler.go` the queues, leases and
+wake-ups around them.
 
 ## Late binding
 
@@ -25,19 +26,115 @@ one class, for example interactive `minilm`.
 
 An interactive batch is dispatched when the first of these holds:
 
-- `max_batch_size` items are waiting;
+- a full batch is waiting: `max_batch_size` items, or fewer if that many rows of the longest
+  waiting length would exceed `max_batch_tokens`;
 - the oldest item has waited `max_wait_ms`;
-- the earliest deadline is closer than the expected execution time plus `deadline_margin_ms`.
-
-The expected execution time is a moving average, per flow, of the time from claim to completion
-(each batch contributes a fifth). It is zero until the first batch has completed.
+- the earliest deadline is closer than the predicted execution time (next section), increased by
+  the usual prediction error, plus `deadline_margin_ms`.
 
 Background work is ready whenever there is any. Its batches are limited by
 `background_max_batch_size` and `background_max_tokens`.
 
-Items whose deadline has passed are removed before every decision, under every policy. They count
-in `relay_expired_total` and use no compute. If the deadline passes while the item is running, the
-caller is told at once and the result is discarded as stale when it arrives.
+If a deadline passes while the item is running, the caller is told at once and the result is
+discarded as stale when it arrives.
+
+## Execution time
+
+The scheduler learns how long batches take from the time between claim and completion, which
+includes the round trip. Per model and worker it fits
+
+    seconds = fixed + per_token * (rows * longest row, in estimated tokens)
+
+by least squares on the relative error. Both classes contribute, since they run on the same
+hardware. A worker without a history uses the fit over all workers of the model. Until the first
+batch has completed nothing is predicted, and nothing is held back or dropped because of it.
+
+- **Changes of speed.** Past batches fade by 15% with each new one. After a batch that took more
+  than twice or less than half its prediction they fade much faster. One batch counts as at most
+  four times its prediction, so a single stall does not dominate.
+- **Error.** The fit also tracks its typical error. Decisions about deadlines allow for that error
+  and for `deadline_margin_ms`.
+- **Unknown shape.** If all batches so far had similar sizes, the data cannot tell a fixed cost
+  from a cost per token. The prediction is then the lowest that the data allow, for larger and for
+  smaller batches. Trying another size corrects a hopeful estimate. A pessimistic one would
+  prevent the attempt and never be corrected.
+
+## Deadlines and overload
+
+Work that finishes after its deadline is wasted. If batches are formed without regard to that, a
+sustained overload leaves the oldest items waiting until just before their deadlines, workers
+then spend all their time on items that expire while running, and hardly anything is answered.
+The following rules apply under every policy.
+
+**Size.** `max_batch_tokens` caps rows times longest row of an interactive batch, 0 means no cap.
+A batch also stops growing when its predicted time would exceed what any of its members has left.
+The default of 4096 suits CPU workers, where a larger batch takes proportionally longer and gains
+nothing. On hardware where most of the time is fixed, raise it or set it to 0: in the simulated GPU
+below the default costs about a fifth of the capacity.
+
+**Hopeless items.** An item is answered with a deadline error and counted in
+`relay_expired_total` when its deadline has passed, or when even the fastest worker would miss it
+running the item alone. A slower worker skips items that only a faster one can still finish.
+
+**Overload.** The item that the policy puts first normally goes. Always sizing the batch to its
+deadline is a trap, though. Where the fixed cost dominates, a nearly late item dictates a batch of
+one or two, the queue grows meanwhile, the next item is nearly late as well, and it stays that way.
+So the first item is passed over when both of these hold:
+
+1. The batch it allows is inefficient: it takes noticeably longer than its items' share of full
+   batches of their own lengths (efficiency below 0.9).
+2. Running it would make an item behind it late, even if the rest were served in ideal batches.
+
+The batch is then formed from items with more slack. The first threshold tried is the time of a
+full batch of the longest waiting length, which puts long texts at no disadvantage. If that yields
+too little, eight lower and higher thresholds taken from the queue are tried, and the lowest whose
+efficiency is within 10% of the best is used. Items passed over stay in the queue, and are served
+if the pressure ends in time. Without overload the second condition fails and nobody is passed
+over.
+
+**Correcting a wrong prediction.** If every waiting item looks hopeless to a worker, it still runs
+the one closest to making it from time to time: after a pause of four times the predicted time,
+at least one second and at most ten. If the prediction was wrong, the result corrects it.
+
+### Simulation
+
+`overload_test.go` runs the scheduler on a simulated clock against two workers, Poisson arrivals
+(70% short queries of 10 to 40 tokens, 30% texts of 100 to 256) and execution times with a spread of
+about 20%. Two kinds of hardware are modelled:
+
+| | Fixed | Per token | Timeout | Token cap | Capacity |
+|---|---|---|---|---|---|
+| CPU | 20 ms | 1.6 ms | 5 s | 4096 | 11.9 items/s |
+| GPU | 800 ms | 0.02 ms | 2 s | none | 73 items/s |
+
+Capacity is the rate at which a long queue without deadlines is cleared. The table gives goodput,
+the rate of answers in time, divided by capacity; the policy is `weighted`, each value is a mean
+over six seeds of 90 s, after 15 s at low load. "Before" is the scheduler without the rules above
+and without a token cap.
+
+| Load | CPU before | CPU now | long texts answered | GPU before | GPU now | long texts answered |
+|---|---|---|---|---|---|---|
+| 0.5 | 0.49 | 0.49 | 100% | 0.50 | 0.49 | 98% |
+| 0.9 | 0.16 | 0.85 | 92% | 0.80 | 0.84 | 88% |
+| 1.2 | 0.16 | 1.06 | 82% | 0.37 | 0.92 | 72% |
+| 2 | 0.25 | 1.35 | 54% | 0.07 | 0.94 | 44% |
+| 4 | 0.16 | 1.65 | 27% | 0.02 | 0.94 | 22% |
+
+Goodput above 1 on the CPU does not mean more tokens per second. Capacity is measured on the full
+mix, while under overload more of the long texts are given up, and the short ones that are answered
+instead cost less.
+
+Two alternatives were measured in the same way:
+
+- *Never pass over the first item.* On the GPU goodput falls to 0.63, 0.49 and 0.36 at loads 1.2, 2
+  and 4. On the CPU it is higher at loads 2 and 4 (1.65 and 2.23), but only because long texts are
+  abandoned: 7% are answered at load 4.
+- *Newest first when overloaded.* On the GPU 0.63, 0.75 and 0.80. It also gives up arrival order.
+
+The tests assert goodput of at least 80% of the smaller of load and capacity for all policies, that
+long texts keep being answered, recovery within seconds after an overload, and recovery from token
+estimates that are off by a factor of two and from workers that become 3 or 20 times slower for a
+while. These are simulations with an idealised cost model, not measurements of a deployment.
 
 ## Policies
 
@@ -61,7 +158,10 @@ Two rules apply to interactive batches that are still forming:
 The `deadline` policy replaces the second rule with a slack test. While interactive items are
 waiting, background may take the worker only if
 
-    now + expected background time + margin <= earliest deadline - expected interactive time
+    now + predicted background time + margin <= earliest deadline - predicted interactive time
+
+Both predictions include the usual error. The size of the next background batch is taken to be that
+of the previous one.
 
 An interactive batch that is ready still goes first, even with plenty of slack. Otherwise every
 request would be delayed until its slack ran out.
@@ -113,18 +213,20 @@ back into strict order. Reordering is therefore confined to a *window*:
    considered until the next window, however well they fit.
 2. When fewer than `max_batch_size` items of a window are left, the next one opens. The leftover
    items all go in the next batch, which is filled up from the new window.
-3. Inside a window, items that could not wait for one more batch (deadline closer than twice the
-   expected execution time plus the margin) are preferred. If there are more of them than places,
-   length decides between them, so grouping survives even when everything is urgent.
+3. Inside a window, items that could not wait for one more batch (less time left, after the
+   allowances, than two full batches are predicted to take) are preferred. If there are more of
+   them than places, length decides between them, so grouping survives even when everything is
+   urgent.
 
-**Bound.** Let B be the batch size and k the number of items ahead of an item when it arrives. In
-strict order it leaves with batch ⌊k/B⌋ + 1, counting from its arrival. Every batch dispatched before
-the item's window opens takes B items that were ahead of it, so the batch that opens its window is
-at most number ⌊k/B⌋ + 1. That batch takes the r < B leftovers and B − r items of the window. The
-window holds at most 4B items including the leftovers, so three more batches leave no more than r
-of them, and those go in the batch after that. The item leaves with batch ⌊k/B⌋ + 5 at the latest,
-at most four batches of its flow later than in strict order. `TestFormWaitingBound` checks this on
-random queues.
+Items that do not fit the token cap or the deadlines of the batch are skipped, and the next closest
+in length is tried. This does not apply to leftovers: if one does not fit, the batch is closed
+without opening the next window.
+
+**Bound.** With B = `max_batch_size`, a window holds at most 4B items, and no later arrival is
+served before the window is down to leftovers. An item is therefore overtaken by at most 4B − 1
+items that arrived after it. `TestFormWaitingBound` checks this on random queues. When neither the
+token cap nor deadlines limit the batches, it amounts to at most four batches more than in strict
+order. The bound does not cover items passed over during overload.
 
 Items returned for a retry go to the front and count as items ahead. Under the `deadline` policy
 the queue is ordered by deadline, so items that arrive later with earlier deadlines count too.
@@ -146,8 +248,8 @@ A running batch is never interrupted. Consequences:
 - `reserved_workers` limits background work to `max(1, live workers - reserved_workers)`
   concurrent batches per model. The minimum of one means that a model with a single worker has no
   reserved capacity.
-- The slack test uses an average. A background batch slower than expected can still make an
-  interactive item late; `deadline_margin_ms` is the allowance for that.
+- The slack test relies on a prediction. A background batch that is slower than the usual error
+  allows for can still make an interactive item late.
 
 ## Leases and retries
 
@@ -181,3 +283,9 @@ half a second, doubling up to ten. Workers serve interactive work in the meantim
   interactive items.
 - After a restart, background batches that were already running are not counted against the reserved
   worker cap, and their tokens and execution time are not recorded.
+- A batch whose lease expires is not measured. A worker that hangs on every batch is dealt with by
+  leases and health checks, not by the execution time estimate.
+- Execution time estimates are kept in memory and relearned after a restart. Until the first batch
+  completes, batches are limited only by `max_batch_size` and `max_batch_tokens`.
+- Predictions depend on the token estimates made at admission. A constant error is absorbed by the
+  fit, an error that varies between texts shows up as a larger allowance.

@@ -51,6 +51,7 @@ func TestLoad(t *testing.T) {
 		{"override", "clients:\n  a:\n    burst: 7\n", "a:k", ""},
 		{"unknown field", "nope: 1\n", "a:k", "nope"},
 		{"bad policy", "scheduler:\n  policy: random\n", "a:k", "scheduler.policy"},
+		{"negative token cap", "batching:\n  max_batch_tokens: -1\n", "a:k", "max_batch_tokens"},
 		{"bad keys", "", "justakey", "RELAY_API_KEYS"},
 		{"no keys", "", "", "RELAY_API_KEYS is required"},
 	}

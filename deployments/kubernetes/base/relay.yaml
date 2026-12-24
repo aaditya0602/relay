@@ -5,6 +5,7 @@ models:
   sst2: { kind: classification, max_tokens: 512 }
 batching:
   max_batch_size: 32
+  max_batch_tokens: 4096
   max_wait_ms: 10
   max_queue_size: 1000
   background_max_batch_size: 32

@@ -2,6 +2,7 @@ package scheduler
 
 import (
 	"fmt"
+	"math"
 	"math/rand"
 	"slices"
 	"testing"
@@ -99,10 +100,17 @@ func tokensOf(items []*entry) []int {
 	return out
 }
 
+// unknown is a scheduler without a history: nothing is predicted.
+func unknown(rows int) limits { return limits{rows: rows, workers: 1, now: at(0)} }
+
+func linearly(fixed, perToken float64) estimate {
+	return estimate{low: line{fixed, perToken}, high: line{fixed, perToken}}
+}
+
 func TestForm(t *testing.T) {
 	check := func(name string, items []*entry, lengthAware bool, batch, rest []int) {
 		t.Helper()
-		b, r := form(items, 3, lengthAware, at(0))
+		b, r := form(items, unknown(3), lengthAware)
 		if !slices.Equal(tokensOf(b), batch) || !slices.Equal(tokensOf(r), rest) {
 			t.Errorf("%s: batch %v rest %v, want %v and %v", name, tokensOf(b), tokensOf(r), batch, rest)
 		}
@@ -115,66 +123,141 @@ func TestForm(t *testing.T) {
 	// Three items make a batch and the window is twelve, so the last two of
 	// these do not count yet however well they fit.
 	items := entries(10, 200, 200, 200, 200, 200, 200, 200, 200, 200, 12, 14, 10, 10)
-	b, rest := form(items, 3, true, at(0))
+	b, rest := form(items, unknown(3), true)
 	if got := tokensOf(b); !slices.Equal(got, []int{10, 12, 14}) {
 		t.Errorf("window: batch %v", got)
 	}
 	// Two items of the old window are left: both go, and one from the new window.
-	b, _ = form(append(rest[7:9:9], rest[9:]...), 3, true, at(0))
+	b, _ = form(append(rest[7:9:9], rest[9:]...), unknown(3), true)
 	if got := tokensOf(b); !slices.Equal(got, []int{200, 200, 10}) {
 		t.Errorf("reopened window: batch %v", got)
 	}
+	// A full batch of the longest takes 630 ms, so 1 s is not enough to wait for
+	// one and then run.
+	slow := unknown(3)
+	slow.estimate = linearly(0, 0.001)
 	items = mixed()
-	items[3].item.Deadline = at(-1)
-	check("urgent", items, true, []int{10, 210, 9}, []int{200, 12, 11})
-	// When everything is urgent, urgency says nothing and length decides.
-	items = mixed()
-	for _, e := range items {
-		e.item.Deadline = at(-1)
+	items[3].item.Deadline = at(1000)
+	b, _ = form(items, slow, true)
+	if got := tokensOf(b); !slices.Equal(got, []int{10, 210, 9}) {
+		t.Errorf("urgent: batch %v", got)
 	}
-	check("all urgent", items, true, []int{10, 9, 11}, []int{200, 12, 210})
+	// When everything is urgent, urgency says nothing and length decides.
+	for _, e := range items {
+		e.inWindow, e.item.Deadline = false, at(1000)
+	}
+	b, _ = form(items, slow, true)
+	if got := tokensOf(b); !slices.Equal(got, []int{10, 9, 11}) {
+		t.Errorf("all urgent: batch %v", got)
+	}
 }
 
-// An item with k items ahead of it leaves no later than batch k/n + 1 + windowBatches.
+func TestFormLimits(t *testing.T) {
+	check := func(name string, items []*entry, l limits, lengthAware bool, want ...int) {
+		t.Helper()
+		b, rest := form(items, l, lengthAware)
+		if got := tokensOf(b); !slices.Equal(got, want) || len(b)+len(rest) != len(items) {
+			t.Errorf("%s: batch %v and %d left, want %v", name, got, len(rest), want)
+		}
+	}
+	capped := unknown(8)
+	capped.tokens = 100
+	check("cap on padded tokens", entries(30, 10, 30, 40, 10), capped, false, 30, 10, 30)
+	check("cap, closest", entries(30, 10, 29, 40, 31), capped, true, 30, 29, 31)
+	check("an item over the cap goes alone", entries(300, 10), capped, true, 300)
+
+	// 1 ms per token and no fixed part: splitting costs nothing.
+	linear := unknown(8)
+	linear.estimate = linearly(0, 0.001)
+	due := func(ms ...int) []*entry {
+		out := entries(make([]int, len(ms))...)
+		for i, d := range ms {
+			out[i].item.EstTokens, out[i].item.Deadline = 100, at(d)
+		}
+		return out
+	}
+	check("sized to the earliest deadline", due(350, 9000, 9000, 9000, 9000), linear, false, 100, 100, 100)
+	linear.margin = 100 * time.Millisecond
+	check("margin", due(350, 9000, 9000, 9000, 9000), linear, false, 100, 100)
+	linear.margin, linear.estimate.miss = 0, math.Log(1.5)
+	check("usual error", due(350, 9000, 9000, 9000, 9000), linear, false, 100, 100)
+	check("too late alone is left out", due(99, 350, 9000), linear, false, 100, 100)
+
+	// 1 s whatever the size. The first item allows a batch of one only.
+	flat := unknown(4)
+	flat.estimate = linearly(1, 0.0001)
+	head := func(d int, others ...int) []*entry { // the first item is told apart by its length
+		out := due(append([]int{d}, others...)...)
+		out[0].item.EstTokens = 99
+		return out
+	}
+	check("nobody else is in a hurry", head(1010, 9000, 9000, 9000, 9000), flat, false, 99)
+	check("the head would make the others late", head(1010, 1900, 1900, 1900, 1900), flat, false, 100, 100, 100, 100)
+	flat.workers = 100
+	check("the others start too late even with help", head(1010, 1900, 1900, 1900, 1900), flat, false, 100, 100, 100, 100)
+	check("help is enough", head(1010, 2500, 2500, 2500, 2500), flat, false, 99)
+}
+
+// At most windowBatches*rows-1 younger items leave before an older one, so an
+// item with k ahead of it leaves with full batch k/rows + 1 + windowBatches at the
+// latest.
 func TestFormWaitingBound(t *testing.T) {
 	rng := rand.New(rand.NewSource(1))
-	tightest := windowBatches
-	for range 300 {
-		n := 1 + rng.Intn(16)
-		var queue []*entry
+	fullest := 0.0
+	for round := range 400 {
+		l := unknown(1 + rng.Intn(16))
+		bound := windowBatches*l.rows - 1
+		if round%2 == 0 {
+			l.tokens = 256 + rng.Intn(256*l.rows)
+		}
+		if round%3 == 0 {
+			l.estimate = linearly(rng.Float64(), rng.Float64()/1000)
+		}
+		var queue, order []*entry // order is by arrival
 		limit := map[*entry]int{}
 		add := func(batches, count int) {
 			for range count {
 				e := entries(1 + rng.Intn(256))[0]
-				if rng.Intn(4) == 0 {
-					e.item.Deadline = at(-1)
-				}
-				limit[e] = batches + len(queue)/n + 1 + windowBatches
-				queue = append(queue, e)
+				limit[e] = batches + len(queue)/l.rows + 1 + windowBatches
+				queue, order = append(queue, e), append(order, e)
 			}
 		}
 		add(0, rng.Intn(200))
+		left := map[*entry]bool{}
 		for batches := 1; len(queue) > 0; batches++ {
 			head := queue[0]
 			var batch []*entry
-			size := min(n, len(queue))
-			batch, queue = form(queue, n, true, at(0))
-			if len(batch) != size || batch[0] != head {
-				t.Fatalf("batch of %d items without the oldest, want %d", len(batch), size)
+			waiting := len(queue)
+			batch, queue = form(queue, l, true)
+			if !slices.Contains(batch, head) {
+				t.Fatal("the oldest item did not go")
+			}
+			if l.tokens == 0 && len(batch) != min(l.rows, waiting) {
+				t.Fatalf("batch of %d with %d waiting", len(batch), waiting)
 			}
 			for _, e := range batch {
-				if batches > limit[e] {
-					t.Fatalf("n=%d: left with batch %d, bound is %d", n, batches, limit[e])
+				left[e] = true
+				if l.tokens == 0 && batches > limit[e] {
+					t.Fatalf("left with batch %d, bound is %d", batches, limit[e])
 				}
-				tightest = min(tightest, limit[e]-batches)
+			}
+			younger := 0
+			for _, e := range slices.Backward(order) {
+				if left[e] {
+					younger++
+				} else if younger > bound {
+					t.Fatalf("overtaken by %d items, bound is %d", younger, bound)
+				} else {
+					fullest = max(fullest, float64(younger)/float64(bound))
+				}
 			}
 			if batches < 60 {
-				add(batches, rng.Intn(2*n+1))
+				add(batches, rng.Intn(2*l.rows+1))
 			}
 		}
 	}
-	if tightest > 1 {
-		t.Errorf("no item came within a batch of its bound, the test is too weak")
+	if fullest < 0.7 {
+		t.Errorf("at most %.2f of the bound was used, the test is too weak", fullest)
 	}
 }
 
@@ -190,7 +273,7 @@ func padding(lengthAware bool, depth int) float64 {
 			queue = append(queue, entries(min(256, 4+int(rng.ExpFloat64()*50)))[0])
 		}
 		var batch []*entry
-		batch, queue = form(queue, 32, lengthAware, at(0))
+		batch, queue = form(queue, unknown(32), lengthAware)
 		longest := 0
 		for _, n := range tokensOf(batch) {
 			real += n

@@ -14,6 +14,7 @@ models:                            # models clients may request
 
 batching:
   max_batch_size: 32               # items per interactive batch
+  max_batch_tokens: 4096           # rows * longest row of an interactive batch; 0 = no cap
   max_wait_ms: 10                  # how long to hold a partial batch open
   max_queue_size: 1000             # waiting interactive items per model
   background_max_batch_size: 32    # items per background batch
