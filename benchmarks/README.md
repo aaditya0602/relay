@@ -129,7 +129,8 @@ the interactive capacity, a burst of 100 at the middle of the window, and a job 
 background capacity that is submitted before the first request. Under `fifo` that job is older than
 every request. The request timeout equals the latency limit, because the `deadline` policy schedules
 against the timeout. Background throughput is counted in the same window, by commit time; completion
-time covers the whole job.
+time covers the whole job. The suite sets `background_max_tokens` to 4096, the default when the
+published results were made; the current default of 1024 is one of the variants.
 
 *Scaling.* The job is larger than the window, so there is no tail in which workers run out of work.
 The loss against perfect scaling has two parts. *Time spent computing* is the share of time workers

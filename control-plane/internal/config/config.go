@@ -91,7 +91,7 @@ func Default() Config {
 		},
 		Batching: Batching{
 			MaxBatchSize: 32, MaxBatchTokens: 4096, MaxWaitMS: 10, MaxQueueSize: 1000,
-			BackgroundMaxBatchSize: 32, BackgroundMaxTokens: 4096, LengthAware: true,
+			BackgroundMaxBatchSize: 32, BackgroundMaxTokens: 1024, LengthAware: true,
 		},
 		Scheduler: Scheduler{
 			Policy: "weighted", CostUnit: "tokens",

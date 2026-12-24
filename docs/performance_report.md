@@ -93,11 +93,12 @@ All with weighted by tokens:
 | `background_max_tokens` | P50 ms | P95 ms | Background items/s | Job done after s |
 |---|---|---|---|---|
 | 1,024 | 236 | 748 | 9.5 | 31.4 |
-| 4,096 (default) | 480 | 1,288 | 8.75 | 32.7 |
+| 4,096 | 480 | 1,288 | 8.75 | 32.7 |
 | 8,192 | 624 | 1,650 | 12.0 | 32.5 |
 
-On this CPU the smaller cap lowers the P95 by 40% and costs no throughput, so 1,024 is the better setting for
-workers like these. With 8,192, 75 requests timed out in one of the two runs. Keeping one of the two workers free
+On this CPU the smaller cap lowers the P95 by 40% and costs no throughput. The default was 4,096 when these
+measurements were made and has been 1,024 since. Nothing was measured again, so every other figure in this
+report that involves background work is for 4,096. With 8,192, 75 requests timed out in one of the two runs. Keeping one of the two workers free
 of background work gave a P95 of 1,000 ms, but the job took 44.8 s.
 
 ## Overload

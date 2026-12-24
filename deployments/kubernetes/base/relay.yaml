@@ -9,7 +9,7 @@ batching:
   max_wait_ms: 10
   max_queue_size: 1000
   background_max_batch_size: 32
-  background_max_tokens: 4096
+  background_max_tokens: 1024
   length_aware: true
 scheduler:
   policy: weighted

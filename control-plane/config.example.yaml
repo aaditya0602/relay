@@ -18,7 +18,7 @@ batching:
   max_wait_ms: 10                  # how long to hold a partial batch open
   max_queue_size: 1000             # waiting interactive items per model
   background_max_batch_size: 32    # items per background batch
-  background_max_tokens: 4096      # estimated tokens per background batch
+  background_max_tokens: 1024      # estimated tokens per background batch; raise it on a GPU
   length_aware: true               # group inputs of similar length to cut padding
 
 scheduler:

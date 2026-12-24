@@ -20,15 +20,17 @@ type hardware struct {
 	fixed, perToken time.Duration
 	timeout         time.Duration // of the requests sent to it
 	maxTokens       int           // batching.max_batch_tokens
+	background      int           // batching.background_max_tokens
 }
 
 var (
 	// Time grows with the tokens. Batching gains nothing, and 32 long texts take
 	// 13 s while the callers wait for 5.
-	cpu = hardware{"cpu", 20 * ms, 1600 * time.Microsecond, 5 * time.Second, 4096}
+	cpu = hardware{"cpu", 20 * ms, 1600 * time.Microsecond, 5 * time.Second, 4096, 1024}
 	// Nearly all of the time is fixed, so a batch of one yields a thirtieth of
 	// what a full batch does, and only half of the timeout is left for waiting.
-	gpu = hardware{"gpu", 800 * ms, 20 * time.Microsecond, 2 * time.Second, 0}
+	// The defaults suit a CPU, so both caps are raised.
+	gpu = hardware{"gpu", 800 * ms, 20 * time.Microsecond, 2 * time.Second, 0, 4096}
 )
 
 type phase struct {
@@ -109,6 +111,7 @@ func (sim simulation) run(t *testing.T, capacity float64) (res simulated) {
 		e := start(t, func(c *config.Config) {
 			c.Batching = config.Default().Batching
 			c.Batching.MaxBatchTokens = sim.hw.maxTokens
+			c.Batching.BackgroundMaxTokens = sim.hw.background
 			c.Scheduler.Policy = sim.policy
 		})
 		e.live = simWorkers

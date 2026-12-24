@@ -257,7 +257,12 @@ A running batch is never interrupted. Consequences:
 
 - An interactive item that arrives just after every worker has started background work waits for
   one of them to finish, under every policy. That wait is bounded by the background batch time, so
-  `background_max_tokens` is the setting that limits it.
+  `background_max_tokens` is the setting that limits it. The default of 1024 suits CPU workers, where
+  smaller batches cost no throughput: against 4096 it lowered the interactive P95 from 1,288 to 748 ms
+  in the [measurement](performance_report.md#scheduling). Raise it on hardware where most of the
+  time of a batch is fixed. There many small background batches use up the workers: in the simulated
+  GPU above, at twice the capacity under `weighted`, 1024 instead of 4096 lowers the interactive
+  goodput from 0.61 to 0.36.
 - `reserved_workers` limits background work to `max(1, live workers - reserved_workers)`
   concurrent batches per model. The minimum of one means that a model with a single worker has no
   reserved capacity.
