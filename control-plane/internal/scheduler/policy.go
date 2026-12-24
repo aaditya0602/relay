@@ -135,10 +135,10 @@ func (l limits) fullRows(length int) int {
 	return max(1, min(l.rows, l.tokens/max(1, length)))
 }
 
-// share is the time e costs as part of a full batch of its own length.
-func (l limits) share(e *entry) float64 {
-	n := l.fullRows(e.item.EstTokens)
-	return l.estimate.seconds(n*e.item.EstTokens) / float64(n)
+// share is the time one row costs in a full batch of this length.
+func (l limits) share(length int) float64 {
+	n := l.fullRows(length)
+	return l.estimate.seconds(n*length) / float64(n)
 }
 
 // attempt is one way to form the next batch.
@@ -146,9 +146,11 @@ type attempt struct {
 	batch, rest []*entry
 	window      []*entry // entries to mark as part of the window if this attempt is used
 	seconds     float64  // predicted
-	// efficiency compares the time taken with the time the same items would
-	// take in full batches of their own lengths. Near 1 is ideal. It favours
-	// neither short nor long items, unlike items per second.
+	// efficiency compares the time taken with the time the same rows would take
+	// in full batches of the same length, so it shows whether the batch is large
+	// enough. Unlike items per second it favours neither short nor long items.
+	// Padding is left out on purpose: long texts are often all cut to the same
+	// length and have none, so counting it would starve the short ones.
 	efficiency float64
 }
 
@@ -202,7 +204,7 @@ func (l limits) overloaded(a attempt) bool {
 		if budget < 0 {
 			continue
 		}
-		done += l.share(e) / float64(l.workers)
+		done += l.share(e.item.EstTokens) / float64(l.workers)
 		if max(done, a.seconds+l.estimate.seconds(e.item.EstTokens)) > budget {
 			return true
 		}
@@ -299,9 +301,9 @@ func (l limits) fill(items []*entry, lengthAware bool, need float64) attempt {
 		}
 		a.batch = append(a.batch, e)
 		if _, risky := l.budget(e); risky {
-			worth += l.share(e) / 2 // an even chance
+			worth += l.share(longest) / 2 // an even chance
 		} else {
-			worth += l.share(e)
+			worth += l.share(longest)
 		}
 	}
 	a.efficiency = 1

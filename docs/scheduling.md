@@ -70,7 +70,7 @@ The following rules apply under every policy.
 A batch also stops growing when its predicted time would exceed what any of its members has left.
 The default of 4096 suits CPU workers, where a larger batch takes proportionally longer and gains
 nothing. On hardware where most of the time is fixed, raise it or set it to 0: in the simulated GPU
-below the default costs about a fifth of the capacity.
+below the default costs about a third of the capacity.
 
 **Hopeless items.** An item is answered with a deadline error and counted in
 `relay_expired_total` when its deadline has passed, or when even the fastest worker would miss it
@@ -81,14 +81,16 @@ deadline is a trap, though. Where the fixed cost dominates, a nearly late item d
 one or two, the queue grows meanwhile, the next item is nearly late as well, and it stays that way.
 So the first item is passed over when both of these hold:
 
-1. The batch it allows is inefficient: it takes noticeably longer than its items' share of full
-   batches of their own lengths (efficiency below 0.9).
+1. The batch it allows is too small to be worthwhile: its rows take noticeably longer than they
+   would as part of a full batch of the same length (efficiency below 0.9).
 2. Running it would make an item behind it late, even if the rest were served in ideal batches.
 
 The batch is then formed from items with more slack. The first threshold tried is the time of a
 full batch of the longest waiting length, which puts long texts at no disadvantage. If that yields
 too little, eight lower and higher thresholds taken from the queue are tried, and the lowest whose
-efficiency is within 10% of the best is used. Items passed over stay in the queue, and are served
+efficiency is within 10% of the best is used. Padding does not count against a batch here. Long
+texts are mostly cut to the same length and need none, so a measure that includes padding prefers
+them every time and starves the short ones. Items passed over stay in the queue, and are served
 if the pressure ends in time. Without overload the second condition fails and nobody is passed
 over.
 
@@ -98,41 +100,40 @@ at least one second and at most ten. If the prediction was wrong, the result cor
 
 ### Simulation
 
-`overload_test.go` runs the scheduler on a simulated clock against two workers, Poisson arrivals
-(70% short queries of 10 to 40 tokens, 30% texts of 100 to 256) and execution times with a spread of
-about 20%. Two kinds of hardware are modelled:
+`overload_test.go` runs the scheduler on a simulated clock against two workers, with Poisson arrivals
+and execution times with a spread of about 20%. The lengths follow the SciFact texts of the
+benchmarks: half are queries with a median of 22 tokens, half are documents, of which 84% are cut to the
+limit of 256. Two kinds of hardware are modelled:
 
 | | Fixed | Per token | Timeout | Token cap | Capacity |
 |---|---|---|---|---|---|
-| CPU | 20 ms | 1.6 ms | 5 s | 4096 | 11.9 items/s |
-| GPU | 800 ms | 0.02 ms | 2 s | none | 73 items/s |
+| CPU | 20 ms | 1.6 ms | 5 s | 4096 | 7.7 items/s |
+| GPU | 800 ms | 0.02 ms | 2 s | none | 71 items/s |
 
-Capacity is the rate at which a long queue without deadlines is cleared. The table gives goodput,
-the rate of answers in time, divided by capacity; the policy is `weighted`, each value is a mean
-over six seeds of 90 s, after 15 s at low load. "Before" is the scheduler without the rules above
-and without a token cap.
+Capacity is the rate at which a long queue without deadlines is cleared. The table gives goodput, the
+rate of answers in time, divided by capacity, and the share of short and long texts answered. The
+policy is `weighted`, each value is a mean over six seeds of 90 s, after 15 s at low load. "Before" is
+the scheduler without the rules above and without a token cap, relative to its own CPU capacity of 6.4
+items/s.
 
-| Load | CPU before | CPU now | long texts answered | GPU before | GPU now | long texts answered |
+| Load | CPU before | CPU now | short / long | GPU before | GPU now | short / long |
 |---|---|---|---|---|---|---|
-| 0.5 | 0.49 | 0.49 | 100% | 0.50 | 0.49 | 98% |
-| 0.9 | 0.16 | 0.85 | 92% | 0.80 | 0.84 | 88% |
-| 1.2 | 0.16 | 1.06 | 82% | 0.37 | 0.92 | 72% |
-| 2 | 0.25 | 1.35 | 54% | 0.07 | 0.94 | 44% |
-| 4 | 0.16 | 1.65 | 27% | 0.02 | 0.94 | 22% |
+| 0.5 | 0.50 | 0.50 | 100% / 100% | 0.50 | 0.49 | 98% / 97% |
+| 0.9 | 0.27 | 0.84 | 96% / 91% | 0.78 | 0.82 | 92% / 90% |
+| 1.2 | 0.09 | 0.99 | 91% / 75% | 0.24 | 0.91 | 76% / 74% |
+| 2 | 0.15 | 1.31 | 85% / 46% | 0.05 | 0.91 | 46% / 44% |
+| 4 | 0.19 | 1.96 | 76% / 21% | 0.02 | 0.91 | 24% / 22% |
 
 Goodput above 1 on the CPU does not mean more tokens per second. Capacity is measured on the full
 mix, while under overload more of the long texts are given up, and the short ones that are answered
 instead cost less.
 
-Two alternatives were measured in the same way:
-
-- *Never pass over the first item.* On the GPU goodput falls to 0.63, 0.49 and 0.36 at loads 1.2, 2
-  and 4. On the CPU it is higher at loads 2 and 4 (1.65 and 2.23), but only because long texts are
-  abandoned: 7% are answered at load 4.
-- *Newest first when overloaded.* On the GPU 0.63, 0.75 and 0.80. It also gives up arrival order.
+Never passing over the first item was measured in the same way. On the GPU goodput then falls to 0.62,
+0.43 and 0.41 at loads 1.2, 2 and 4. On the CPU, where small batches cost nothing, it is slightly
+higher: 1.05, 1.43 and 2.29.
 
 The tests assert goodput of at least 80% of the smaller of load and capacity for all policies, that
-long texts keep being answered, recovery within seconds after an overload, and recovery from token
+neither short nor long texts are starved, recovery within seconds after an overload, and recovery from token
 estimates that are off by a factor of two and from workers that become 3 or 20 times slower for a
 while. These are simulations with an idealised cost model, not measurements of a deployment.
 

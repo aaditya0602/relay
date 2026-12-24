@@ -57,12 +57,16 @@ type simulated struct {
 
 const simWorkers = 2
 
-// textLength mimics short queries mixed with documents.
+// textLength follows the SciFact texts of the benchmarks, half queries and half
+// documents. Most documents are cut to the model's limit and so equally long.
 func textLength(rng *rand.Rand) int {
-	if rng.Float64() < 0.7 {
-		return 10 + rng.Intn(31)
+	if rng.Intn(2) == 0 {
+		return min(64, max(8, int(22*math.Exp(0.35*rng.NormFloat64()))))
 	}
-	return 100 + rng.Intn(157)
+	if rng.Float64() < 0.84 {
+		return 256
+	}
+	return 100 + rng.Intn(156)
 }
 
 // serve claims and runs batches until ctx or the scheduler ends. Execution
@@ -199,8 +203,9 @@ func answered(requests []request, count func(request) bool) float64 {
 	return float64(good) / float64(n)
 }
 
-func all(request) bool    { return true }
-func long(r request) bool { return r.long }
+func all(request) bool     { return true }
+func long(r request) bool  { return r.long }
+func short(r request) bool { return !r.long }
 
 // goodput is the rate of answers in time over the capacity.
 func goodput(requests []request, last time.Duration, capacity float64) float64 {
@@ -220,17 +225,23 @@ func TestGoodputUnderLoad(t *testing.T) {
 				sim := simulation{hw: hw, policy: p, phases: []phase{{0.3, 15 * time.Second}, {load, last}}}
 				requests := sim.run(t, capacity).requests[1]
 				got, longs := goodput(requests, last, capacity), answered(requests, long)
-				report += fmt.Sprintf("  %.1fx: %.2f (%.0f%%)", load, got, 100*longs)
+				shorts := answered(requests, short)
+				report += fmt.Sprintf("  %.1fx: %.2f (%.0f%%, %.0f%%)", load, got, 100*shorts, 100*longs)
 				offered := float64(len(requests)) / last.Seconds() / capacity
 				if want := 0.8 * min(offered, 1); got < want {
 					t.Errorf("%s, %s at %.1f times the capacity: goodput %.2f, want %.2f", hw.name, p, load, got, want)
+				}
+				// Short texts cost less, so they must not fare worse than long ones.
+				if shorts < 0.8*longs {
+					t.Errorf("%s, %s at %.1f times the capacity: %.0f%% of the short texts answered, but %.0f%% of the long ones",
+						hw.name, p, load, 100*shorts, 100*longs)
 				}
 				// Long texts cost more and are given up more often, but not always.
 				if load <= 2 && longs < 0.25 {
 					t.Errorf("%s, %s at %.1f times the capacity: %.0f%% of the long texts answered", hw.name, p, load, 100*longs)
 				}
 			}
-			t.Logf("%s, capacity %.0f/s, %-8s goodput/capacity (long texts answered):%s", hw.name, capacity, p, report)
+			t.Logf("%s, capacity %.0f/s, %-8s goodput/capacity (short, long texts answered):%s", hw.name, capacity, p, report)
 		}
 	}
 }
