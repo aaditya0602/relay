@@ -4,6 +4,7 @@ import time
 
 import httpx
 import numpy as np
+import pytest
 
 import worker as worker_module
 from conftest import TOKEN, FakeControlPlane, Wrapped, free_port, wait_for
@@ -193,3 +194,22 @@ def test_health_fails_only_when_the_main_loop_stalls(plane, start_worker):
     assert worker.healthy()  # a long batch
     worker._busy = False
     assert not worker.healthy()
+
+
+@pytest.mark.parametrize("value", ["", "torch", "onnx", "onnx-int8"])
+def test_runtime_selection(value):
+    config = worker_module.Config.from_env({"RELAY_WORKER_TOKEN": TOKEN, "RELAY_RUNTIME": value})
+    assert config.runtime == (value or "torch")
+
+
+@pytest.mark.parametrize(
+    "extra", [{"RELAY_RUNTIME": "tensorrt"}, {"RELAY_RUNTIME": "onnx", "RELAY_DEVICE": "cuda"}]
+)
+def test_unsupported_runtime_is_refused(extra):
+    with pytest.raises(SystemExit, match="RELAY_RUNTIME"):
+        worker_module.Config.from_env({"RELAY_WORKER_TOKEN": TOKEN, **extra})
+
+
+def test_onnx_runtime_allocation_failure_is_out_of_memory():
+    error = Exception("[ONNXRuntimeError] : 6 : RUNTIME_EXCEPTION : Failed to allocate memory for buffer")
+    assert worker_module.is_out_of_memory(error)

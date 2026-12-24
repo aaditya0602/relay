@@ -1,4 +1,5 @@
 -r requirements.txt
+onnx==1.24.0  # export_onnx.py; the image installs it in its build stage only
 pytest==9.2.0
 ruff==0.17.8
 pyarrow==24.0.0  # baseline.py reads the corpus parquet

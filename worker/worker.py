@@ -18,7 +18,7 @@ from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapProp
 
 import telemetry
 from models import MODELS
-from runtime import TorchModel
+from runtime import RUNTIMES, load_model
 
 log = logging.getLogger("relay.worker")
 
@@ -38,6 +38,7 @@ class Config:
     worker_id: str
     threads: int = 1
     device: str = "cpu"
+    runtime: str = "torch"
     metrics_port: int = 9100
     fault_crash_after: int = 0
 
@@ -50,13 +51,20 @@ class Config:
         unknown = [n for n in names if n not in MODELS]
         if unknown or not names:
             raise SystemExit(f"RELAY_MODELS must name models from {sorted(MODELS)}, got {names}")
+        runtime = env.get("RELAY_RUNTIME") or "torch"
+        device = env.get("RELAY_DEVICE") or "cpu"
+        if runtime not in RUNTIMES:
+            raise SystemExit(f"RELAY_RUNTIME must be one of {sorted(RUNTIMES)}, got {runtime!r}")
+        if runtime != "torch" and device != "cpu":
+            raise SystemExit(f"RELAY_RUNTIME={runtime} runs on cpu only, got RELAY_DEVICE={device!r}")
         return cls(
             url=env.get("RELAY_URL", "http://localhost:8080").rstrip("/"),
             token=token,
             models=names,
             worker_id=env.get("RELAY_WORKER_ID") or f"w-{socket.gethostname()}-{secrets.token_hex(3)}",
             threads=int(env.get("RELAY_THREADS") or 1),
-            device=env.get("RELAY_DEVICE") or "cpu",
+            device=device,
+            runtime=runtime,
             metrics_port=int(env.get("RELAY_METRICS_PORT") or 9100),
             fault_crash_after=int(env.get("RELAY_FAULT_CRASH_AFTER") or 0),
         )
@@ -83,6 +91,8 @@ def is_out_of_memory(exc: BaseException) -> bool:
         return True
     # The CPU allocator reports exhaustion as a plain RuntimeError.
     message = str(exc).lower()
+    if "failed to allocate memory" in message:  # ONNX Runtime, whose errors are not RuntimeErrors
+        return True
     return isinstance(exc, RuntimeError) and ("out of memory" in message or "can't allocate" in message)
 
 
@@ -159,7 +169,8 @@ class Worker:
 
     def _load_and_warm(self):
         if self.models is None:
-            self.models = {n: TorchModel(MODELS[n], self.config.device) for n in self.config.models}
+            c = self.config
+            self.models = {n: load_model(c.runtime, MODELS[n], c.device, c.threads) for n in c.models}
         for name, model in self.models.items():
             self._beat(busy=True)
             model.run(["warm up", "a somewhat longer warm up sentence so that padding is exercised too"])

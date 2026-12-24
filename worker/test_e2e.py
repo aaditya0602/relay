@@ -12,6 +12,7 @@ import numpy as np
 import pytest
 
 from conftest import TOKEN, free_port, wait_for
+from export_onnx import ensure_exported
 
 WORKER = Path(__file__).with_name("worker.py")
 WINDOWS = sys.platform == "win32"
@@ -77,6 +78,21 @@ def test_real_process_serves_batches_and_shuts_down_on_signal(plane, spawn):
     assert process.wait(timeout=30) == 0
     assert plane.bodies("complete")[-1]["batch_id"] == "b-last"
     assert plane.names()[-1] == "heartbeat" and plane.bodies("heartbeat")[-1]["status"] == "offline"
+
+
+@pytest.mark.parametrize("runtime", ["onnx", "onnx-int8"])
+def test_real_process_serves_on_onnx_runtime(plane, spawn, runtime):
+    ensure_exported()
+    plane.add_batch(["What is a distributed system?"], batch_id="b-embed")
+    plane.add_batch(["I loved every minute of it.", "What a dreadful mess."], "b-class", model="sst2")
+    spawn(RELAY_MODELS="minilm,sst2", RELAY_RUNTIME=runtime)
+    wait_for(lambda: len(plane.bodies("complete")) == 2, timeout=60)
+
+    assert plane.bodies("register")[0]["runtime"] == runtime
+    embed, classify = plane.bodies("complete")
+    vector = np.frombuffer(base64.b64decode(embed["results"][0]["vector_b64"]), dtype="<f4")
+    assert vector.shape == (384,) and abs(np.linalg.norm(vector) - 1) < 1e-5
+    assert [r["label"] for r in classify["results"]] == ["POSITIVE", "NEGATIVE"]
 
 
 def test_fault_injection_crashes_before_completing_the_nth_batch(plane, spawn):

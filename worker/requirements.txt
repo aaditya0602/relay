@@ -1,6 +1,7 @@
 # torch is the CPU build. On Linux take it from the PyTorch CPU index, or pip picks the CUDA wheel:
 #   pip install --index-url https://download.pytorch.org/whl/cpu torch==2.16.0
 torch==2.16.0
+onnxruntime==1.32.0
 transformers==5.27.1
 tokenizers==0.23.3
 safetensors==0.8.0
