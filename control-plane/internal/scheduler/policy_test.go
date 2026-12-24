@@ -132,10 +132,10 @@ func TestForm(t *testing.T) {
 	if got := tokensOf(b); !slices.Equal(got, []int{200, 200, 10}) {
 		t.Errorf("reopened window: batch %v", got)
 	}
-	// A full batch of the longest takes 630 ms, so 1 s is not enough to wait for
+	// A full batch of the longest takes 663 ms, so 1 s is not enough to wait for
 	// one and then run.
 	slow := unknown(3)
-	slow.estimate = linearly(0, 0.001)
+	slow.estimate = linearly(0.6, 0.0001)
 	items = mixed()
 	items[3].item.Deadline = at(1000)
 	b, _ = form(items, slow, true)
@@ -149,6 +149,28 @@ func TestForm(t *testing.T) {
 	b, _ = form(items, slow, true)
 	if got := tokensOf(b); !slices.Equal(got, []int{10, 9, 11}) {
 		t.Errorf("all urgent: batch %v", got)
+	}
+}
+
+// Whether short and long items belong together depends on the hardware.
+func TestFormWeighsPadding(t *testing.T) {
+	for _, tc := range []struct {
+		name            string
+		fixed, perToken float64
+		want            []int
+	}{
+		{"time goes with the tokens", 0.01, 0.001, []int{20, 22, 24}},
+		{"most of the time is fixed", 0.8, 0.00002, []int{20, 250, 22, 256, 24}},
+	} {
+		l := unknown(8)
+		l.estimate = linearly(tc.fixed, tc.perToken)
+		b, _ := form(entries(20, 250, 22, 256, 24), l, true)
+		if got := tokensOf(b); !slices.Equal(got, tc.want) {
+			t.Errorf("%s: batch %v, want %v", tc.name, got, tc.want)
+		}
+		if b, _ := form(entries(20, 250, 22, 256, 24), l, false); len(b) != 5 {
+			t.Errorf("%s: strict order was not kept, batch %v", tc.name, tokensOf(b))
+		}
 	}
 }
 
@@ -232,12 +254,14 @@ func TestFormWaitingBound(t *testing.T) {
 			if !slices.Contains(batch, head) {
 				t.Fatal("the oldest item did not go")
 			}
-			if l.tokens == 0 && len(batch) != min(l.rows, waiting) {
+			// Nothing but the number of rows limits these batches.
+			full := l.tokens == 0 && l.estimate == (estimate{})
+			if full && len(batch) != min(l.rows, waiting) {
 				t.Fatalf("batch of %d with %d waiting", len(batch), waiting)
 			}
 			for _, e := range batch {
 				left[e] = true
-				if l.tokens == 0 && batches > limit[e] {
+				if full && batches > limit[e] {
 					t.Fatalf("left with batch %d, bound is %d", batches, limit[e])
 				}
 			}

@@ -107,30 +107,31 @@ limit of 256. Two kinds of hardware are modelled:
 
 | | Fixed | Per token | Timeout | Token cap | Capacity |
 |---|---|---|---|---|---|
-| CPU | 20 ms | 1.6 ms | 5 s | 4096 | 7.7 items/s |
-| GPU | 800 ms | 0.02 ms | 2 s | none | 71 items/s |
+| CPU | 20 ms | 1.6 ms | 5 s | 4096 | 9.0 items/s |
+| GPU | 800 ms | 0.02 ms | 2 s | none | 68 items/s |
 
 Capacity is the rate at which a long queue without deadlines is cleared. The table gives goodput, the
 rate of answers in time, divided by capacity, and the share of short and long texts answered. The
 policy is `weighted`, each value is a mean over six seeds of 90 s, after 15 s at low load. "Before" is
-the scheduler without the rules above and without a token cap, relative to its own CPU capacity of 6.4
-items/s.
+the scheduler without the rules above, without a token cap and without weighing padding (see
+[length-aware batching](#length-aware-batching)), relative to its own capacity of 6.4 items/s on the
+CPU and 71 on the GPU.
 
 | Load | CPU before | CPU now | short / long | GPU before | GPU now | short / long |
 |---|---|---|---|---|---|---|
-| 0.5 | 0.50 | 0.50 | 100% / 100% | 0.50 | 0.49 | 98% / 97% |
-| 0.9 | 0.27 | 0.84 | 96% / 91% | 0.78 | 0.82 | 92% / 90% |
-| 1.2 | 0.09 | 0.99 | 91% / 75% | 0.24 | 0.91 | 76% / 74% |
-| 2 | 0.15 | 1.31 | 85% / 46% | 0.05 | 0.91 | 46% / 44% |
-| 4 | 0.19 | 1.96 | 76% / 21% | 0.02 | 0.91 | 24% / 22% |
+| 0.5 | 0.50 | 0.50 | 100% / 100% | 0.50 | 0.49 | 97% / 98% |
+| 0.9 | 0.27 | 0.89 | 100% / 99% | 0.78 | 0.84 | 94% / 92% |
+| 1.2 | 0.09 | 1.01 | 89% / 81% | 0.24 | 0.94 | 80% / 76% |
+| 2 | 0.15 | 1.20 | 75% / 45% | 0.05 | 0.94 | 47% / 46% |
+| 4 | 0.19 | 1.79 | 70% / 20% | 0.02 | 0.95 | 25% / 23% |
 
 Goodput above 1 on the CPU does not mean more tokens per second. Capacity is measured on the full
 mix, while under overload more of the long texts are given up, and the short ones that are answered
 instead cost less.
 
-Never passing over the first item was measured in the same way. On the GPU goodput then falls to 0.62,
-0.43 and 0.41 at loads 1.2, 2 and 4. On the CPU, where small batches cost nothing, it is slightly
-higher: 1.05, 1.43 and 2.29.
+Never passing over the first item was measured in the same way. On the GPU goodput then falls to 0.68,
+0.59 and 0.46 at loads 1.2, 2 and 4. On the CPU, where small batches cost little, it is higher: 1.05,
+1.37 and 2.20, at the expense of long texts, of which 13% are answered at load 4.
 
 The tests assert goodput of at least 80% of the smaller of load and capacity for all policies, that
 neither short nor long texts are starved, recovery within seconds after an overload, and recovery from token
@@ -219,14 +220,25 @@ back into strict order. Reordering is therefore confined to a *window*:
    them than places, length decides between them, so grouping survives even when everything is
    urgent.
 
-Items that do not fit the token cap or the deadlines of the batch are skipped, and the next closest
+**Padding against sharing.** With few items waiting, the closest in length can still be far away.
+An item joins a batch only if that adds at most 1.25 times what running it alone is predicted to
+take. Where time goes with the tokens, a query does not join a batch of documents, since it would be
+padded to their length. Where most of the time is fixed, everything may join. The same rule covers
+both, because it uses the learned [execution time](#execution-time); until something has been learned
+it excludes nothing.
+
+Without it a backlog can sustain itself. The shorter the queue, the fewer texts of similar length it
+offers, the more padding is computed, and the slower the queue gets shorter. On four CPU workers the
+median wait stayed above 3 s at loads that they could have cleared. `TestBacklogClears` covers this.
+
+Items that do not fit the token cap or the deadlines of the batch, or that do not pay, are skipped, and the next closest
 in length is tried. This does not apply to leftovers: if one does not fit, the batch is closed
 without opening the next window.
 
 **Bound.** With B = `max_batch_size`, a window holds at most 4B items, and no later arrival is
 served before the window is down to leftovers. An item is therefore overtaken by at most 4B − 1
-items that arrived after it. `TestFormWaitingBound` checks this on random queues. When neither the
-token cap nor deadlines limit the batches, it amounts to at most four batches more than in strict
+items that arrived after it. `TestFormWaitingBound` checks this on random queues. When only
+`max_batch_size` limits the batches, it amounts to at most four batches more than in strict
 order. The bound does not cover items passed over during overload.
 
 Items returned for a retry go to the front and count as items ahead. Under the `deadline` policy

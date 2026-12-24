@@ -97,6 +97,10 @@ const (
 	worthwhile = 0.9
 	// How many slack thresholds are tried when head items have to be given up.
 	thresholds = 8
+	// An item may join a batch if that costs at most this many times what
+	// running it alone would. Above 1, so that a slightly wrong estimate does not
+	// split up items of nearly equal length.
+	joining = 1.25
 )
 
 // limits bounds what one batch may hold and how long it may take on the
@@ -220,7 +224,8 @@ func (l limits) overloaded(a attempt) bool {
 // at the time the window was opened. Later arrivals wait for the next window,
 // which opens when fewer than a batch of the current one are left and those have
 // all found a place. Items that cannot wait for one more batch are preferred
-// within a window.
+// within a window. An item of a very different length is left for another batch
+// if the padding would cost more than sharing a batch saves.
 func (l limits) fill(items []*entry, lengthAware bool, need float64) attempt {
 	const (
 		leftover = iota
@@ -279,7 +284,8 @@ func (l limits) fill(items []*entry, lengthAware bool, need float64) attempt {
 	for _, c := range others {
 		n, long, most := len(chosen)+1, max(longest, c.item.EstTokens), min(budget, c.budget)
 		seconds := l.estimate.seconds(n * long)
-		if n <= l.fullRows(long) && seconds <= most {
+		pays := !lengthAware || seconds-a.seconds <= joining*l.estimate.seconds(c.item.EstTokens)
+		if n <= l.fullRows(long) && seconds <= most && pays {
 			chosen[c.entry] = true
 			longest, budget, a.seconds = long, most, seconds
 		} else if !lengthAware || c.tier == leftover {

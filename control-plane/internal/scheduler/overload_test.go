@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"math/rand"
+	"slices"
 	"sync"
 	"testing"
 	"testing/synctest"
@@ -48,6 +49,7 @@ type request struct {
 	at       time.Duration // since the start
 	long     bool
 	answered bool // with a result, before the deadline
+	queued   time.Duration
 }
 
 type simulated struct {
@@ -153,6 +155,7 @@ func (sim simulation) run(t *testing.T, capacity float64) (res simulated) {
 				if ch := results[i]; ch != nil {
 					o := e.outcome(ch)
 					requests[j].answered = o.Err == nil && o.Result.Err == nil
+					requests[j].queued = o.QueueTime
 				}
 				i++
 			}
@@ -284,6 +287,26 @@ func TestRecoveryAfterOverload(t *testing.T) {
 				t.Errorf("%s, %s: the overload outlasted the load", hw.name, p)
 			}
 		}
+	}
+}
+
+// A short queue offers fewer texts of similar length. If that made batches less
+// efficient, a load below the capacity could keep a backlog alive for good.
+func TestBacklogClears(t *testing.T) {
+	t.Parallel()
+	capacity := cpu.capacity(t)
+	sim := simulation{hw: cpu, policy: "weighted", phases: []phase{{0.5, 15 * time.Second}, {2, 20 * time.Second}, {0.85, 90 * time.Second}}}
+	var waits []time.Duration
+	for _, r := range sim.run(t, capacity).requests[2] {
+		if r.at >= 65*time.Second { // 30 s after the overload
+			waits = append(waits, r.queued)
+		}
+	}
+	slices.Sort(waits)
+	median := waits[len(waits)/2]
+	t.Logf("median wait %v at 0.85 times the capacity of %.1f/s", median, capacity)
+	if median > time.Second {
+		t.Errorf("median wait %v long after the overload", median)
 	}
 }
 
