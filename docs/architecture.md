@@ -124,7 +124,7 @@ between two and four replicas.
 | Overlay | Signal | Notes |
 |---|---|---|
 | `cpu-autoscaling` | average CPU use of the workers | needs only metrics-server |
-| `queue-autoscaling` | queued items per worker and the longest interactive wait, from Prometheus through KEDA | reacts to work that is waiting |
+| `queue-autoscaling` | queued items per worker, the longest interactive wait and the share of busy workers, from Prometheus through KEDA | reacts to work that is waiting; the busy share keeps workers that are needed although nothing waits |
 
 CPU use cannot exceed the limit however long the queue is, so it says that workers are busy but not by
 how much they are behind. The queue says so directly. Only one overlay may be active, because both

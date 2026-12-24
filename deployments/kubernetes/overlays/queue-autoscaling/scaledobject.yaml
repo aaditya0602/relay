@@ -31,3 +31,11 @@ spec:
         serverAddress: http://prometheus.relay.svc:9090
         query: max(relay_oldest_wait_seconds{class="interactive"}) or vector(0)
         threshold: "0.5"
+    # Busy workers, at most 70% of them. Once there are enough workers nothing waits, and without this
+    # signal they would be removed while the load that needs them goes on.
+    - type: prometheus
+      metricType: AverageValue
+      metadata:
+        serverAddress: http://prometheus.relay.svc:9090
+        query: sum(rate(relay_model_execution_seconds_sum[1m])) or vector(0)
+        threshold: "0.7"
